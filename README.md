@@ -39,3 +39,8 @@ Stufe pro Kompetenz, Tempo, Rundenlänge, Vorlesen, Profile verwalten und **Date
 
 Neue Version veröffentlichen: Dateien ändern, in `sw.js` die `VERSION` erhöhen, hochladen.
 Das iPad holt sich die neue Version beim nächsten Start mit Internet (eventuell zweimal öffnen).
+
+## Lizenzen
+
+Schrift: [Fredoka](https://fonts.google.com/specimen/Fredoka) unter der SIL Open Font License 1.1, als Datei in `fonts/` eingebaut, damit die App offline läuft.
+Alle Illustrationen und Profilbilder sind eigens für diese App gezeichnet (SVG im Code).
