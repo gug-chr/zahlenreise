@@ -20,7 +20,7 @@ export const AVATAR_SVG = {
     <path d="M52 96 q8 6 16 0" stroke="#7d7490" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     ${cheeks(76, 31)}
   </svg>`,
-  hase: `<svg viewBox="0 -8 120 128" aria-hidden="true">
+  hase: `<svg viewBox="-4 -8 128 128" aria-hidden="true">
     <g transform="rotate(-8 44 30)"><ellipse cx="44" cy="26" rx="11" ry="29" fill="#fbf6f0" stroke="#eadfd3" stroke-width="2"/><ellipse cx="44" cy="28" rx="5.5" ry="21" fill="#ffc2d1"/></g>
     <g transform="rotate(10 76 30)"><ellipse cx="76" cy="26" rx="11" ry="29" fill="#fbf6f0" stroke="#eadfd3" stroke-width="2"/><ellipse cx="76" cy="28" rx="5.5" ry="21" fill="#ffc2d1"/></g>
     <ellipse cx="60" cy="74" rx="38" ry="34" fill="#fbf6f0" stroke="#eadfd3" stroke-width="2"/>

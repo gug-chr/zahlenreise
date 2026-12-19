@@ -1,5 +1,6 @@
 // Darstellung und Eingabe der Aufgabentypen.
 import { dotsHtml, numberLineHtml, numberLineValueAt, padHtml, esc, $, $$, sound } from './ui.js';
+import { ICON } from './art.js';
 
 const sym = (v) => (v === '-' ? '−' : v);
 const blank = (i = 0) => `<span class="blank" data-b="${i}"></span>`;
@@ -9,7 +10,7 @@ function hintHtml(task) {
   const h = task.hint;
   if (!h) {
     if (task.type === 'count') return dotsHtml(task.dots, {}).replace('class="dots', 'class="dots numbered');
-    if (task.type === 'build') return '<div class="help-text">🔴 Rot sind 5 Punkte, 🔵 blau nochmals 5.</div>';
+    if (task.type === 'build') return '<div class="help-text"><span class="mini red"></span> 5 rote Punkte, <span class="mini blue"></span> 5 blaue Punkte</div>';
     return '';
   }
   if (h.cap) return dotsHtml(h, { small: true });
@@ -37,8 +38,8 @@ export class TaskView {
     let main = '';
     switch (t.type) {
       case 'count':
-        main = `<div class="ask">${t.flash ? '👀 Schau genau!' : 'Wie viele Punkte?'}</div><div class="count-dots">${dotsHtml(t.dots)}</div>
-          ${t.flash ? '<button class="pill again">👀 Nochmal zeigen</button>' : ''}
+        main = `<div class="ask">${t.flash ? 'Schau genau!' : 'Wie viele Punkte?'}</div><div class="count-dots">${dotsHtml(t.dots)}</div>
+          ${t.flash ? `<button class="pill again">${ICON.eye} Nochmal zeigen</button>` : ''}
           <div class="answer-line">${blank()}</div>`;
         break;
       case 'build':
@@ -69,7 +70,7 @@ export class TaskView {
         break;
       case 'choice': {
         const d = t.display;
-        if (d.kind === 'twoDots') main = `<div class="ask">Wo sind mehr Punkte?</div><div class="two-dots"><div class="dots-label">⬆️</div>${dotsHtml({ cap: 10, segments: [{ count: d.a, cls: 'five' }] })}<div class="dots-label">⬇️</div>${dotsHtml({ cap: 10, segments: [{ count: d.b, cls: 'five' }] })}</div>`;
+        if (d.kind === 'twoDots') main = `<div class="ask">Wo sind mehr Punkte?</div><div class="two-dots"><div class="dots-label">Oben</div>${dotsHtml({ cap: 10, segments: [{ count: d.a, cls: 'five' }] })}<div class="dots-label">Unten</div>${dotsHtml({ cap: 10, segments: [{ count: d.b, cls: 'five' }] })}</div>`;
         else if (d.kind === 'text') main = `<div class="title-big">${esc(d.text)}</div>`;
         else main = `<div class="ask">${d.tokens.length === 3 ? 'Kleiner, gleich oder grösser?' : 'Plus oder Minus?'}</div><div class="equation">${d.tokens.map(tok).join('')}</div>`;
         break;
@@ -85,7 +86,7 @@ export class TaskView {
     else if (t.input === 'choice') {
       this.side.innerHTML = `<div class="choices n${t.choices.length}">${t.choices.map((c, i) => `<button class="choice ${c.big ? 'big' : ''}" data-c="${i}">${esc(c.label)}</button>`).join('')}</div>`;
     } else {
-      this.side.innerHTML = `<div class="side-actions">${t.input === 'build' ? '<button class="reset-btn reset" aria-label="Alle Punkte wegnehmen">↺ Leeren</button>' : ''}<button class="key key-ok big-ok" data-k="ok" aria-label="Fertig">✓</button></div>`;
+      this.side.innerHTML = `<div class="side-actions">${t.input === 'build' ? `<button class="reset-btn reset" aria-label="Alle Punkte wegnehmen">${ICON.eraser} Leeren</button>` : ''}<button class="key key-ok big-ok" data-k="ok" aria-label="Fertig">${ICON.check}</button></div>`;
     }
     this.bind();
     if (t.flash) this.flash();

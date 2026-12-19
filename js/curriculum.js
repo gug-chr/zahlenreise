@@ -90,7 +90,7 @@ export const SKILLS = [
         return {
           skill: this.id, level, type: 'choice', input: 'choice', key: `${this.id}:1:${a}:${b}`,
           display: { kind: 'twoDots', a, b }, speak: 'Wo sind mehr Punkte?',
-          choices: [{ label: '⬆️ Oben', value: 'a' }, { label: '⬇️ Unten', value: 'b' }],
+          choices: [{ label: '▲ Oben', value: 'a' }, { label: '▼ Unten', value: 'b' }],
           answer: a > b ? 'a' : 'b', explain: `${Math.max(a, b)} ist mehr als ${Math.min(a, b)}`,
         };
       }

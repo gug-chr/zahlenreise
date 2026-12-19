@@ -1,4 +1,5 @@
 // Bausteine: Zehnerpunkte, Zahlenstrahl, Zifferntastatur, Sprache, Töne.
+import { ICON } from './art.js';
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -22,7 +23,7 @@ export function dotsHtml(spec, { interactive = false, filled = 0, small = false 
     for (let c = 0; c < 10; c += 1) {
       const idx = r * 10 + c;
       const pos = c < 5 ? 'p1' : 'p2';
-      row += `<button class="dot ${cls[idx]} ${pos}" data-i="${idx}" ${interactive ? '' : 'tabindex="-1" disabled'} aria-label="Punkt ${idx + 1}"></button>`;
+      row += `<button class="dot ${cls[idx]} ${pos}" style="--i:${idx}" data-i="${idx}" ${interactive ? '' : 'tabindex="-1" disabled'} aria-label="Punkt ${idx + 1}"></button>`;
       if (c === 4) row += '<span class="dot-gap"></span>';
     }
     rows.push(`<div class="dot-row">${row}</div>`);
@@ -65,8 +66,8 @@ export function numberLineValueAt(svg, clientX, max = 10) {
 export function padHtml() {
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
   return `<div class="pad">${keys.map((k) => {
-    if (k === 'del') return '<button class="key key-del" data-k="del" aria-label="Löschen">⌫</button>';
-    if (k === 'ok') return '<button class="key key-ok" data-k="ok" aria-label="Fertig">✓</button>';
+    if (k === 'del') return `<button class="key key-del" data-k="del" aria-label="Löschen">${ICON.del}</button>`;
+    if (k === 'ok') return `<button class="key key-ok" data-k="ok" aria-label="Fertig">${ICON.check}</button>`;
     return `<button class="key" data-k="${k}">${k}</button>`;
   }).join('')}</div>`;
 }
@@ -137,4 +138,24 @@ export function sparkle(el, n = 14) {
     document.body.appendChild(s);
     setTimeout(() => s.remove(), 900);
   }
+}
+
+// Konfetti-Regen (bei Erfolgen), ruhig und kurz
+export function confetti(n = 40) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#E5484D', '#3478F6', '#FFC531', '#22A866', '#8A5CF6', '#FF8FA8'];
+  const box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+  for (let i = 0; i < n; i += 1) {
+    const c = document.createElement('i');
+    c.style.left = `${Math.random() * 100}%`;
+    c.style.background = colors[i % colors.length];
+    c.style.setProperty('--r', `${Math.random() * 720 - 360}deg`);
+    c.style.setProperty('--x', `${Math.random() * 160 - 80}px`);
+    c.style.animationDelay = `${Math.random() * 0.5}s`;
+    c.style.animationDuration = `${1.8 + Math.random() * 1.2}s`;
+    if (i % 3 === 0) c.style.borderRadius = '50%';
+    box.appendChild(c);
+  }
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 3600);
 }

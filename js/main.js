@@ -3,11 +3,12 @@ import * as store from './store.js';
 import { WORLDS, SKILLS, SKILL_BY_ID, WORLD_BY_ID, BONUS_STICKERS } from './curriculum.js';
 import { Session, worldProgress, worldUnlocked } from './engine.js';
 import { TaskView, hasHint } from './tasks.js';
-import { esc, $, $$, speech, sound, sparkle, padHtml } from './ui.js';
+import { esc, $, $$, speech, sound, sparkle, confetti, padHtml } from './ui.js';
 import { avatarHtml } from './avatars.js';
+import { ICON, LANDMARK, STATIONS, mapSvg, LOGO_DOTS, AVATAR_TINT } from './art.js';
 import { renderParents, modal } from './parents.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
@@ -15,6 +16,7 @@ let view = null;
 
 const PRAISE = ['Super!', 'Toll gemacht!', 'Genau!', 'Richtig!', 'Prima!', 'Klasse!', 'Stark!'];
 const speakable = (s) => String(s).replace(/−|-(?=\s)/g, ' minus ').replace(/\+/g, ' plus ').replace(/=/g, ' ist ').replace(/</g, ' kleiner als ').replace(/>/g, ' grösser als ');
+const tint = (p) => AVATAR_TINT[p.avatar] || '#FFF0D9';
 
 function applySettings(p) {
   speech.enabled = p ? p.settings.voice !== false : true;
@@ -26,11 +28,20 @@ function showProfiles() {
   speech.stop(); current = null; applySettings(null);
   const d = store.get();
   app.innerHTML = `<div class="screen profiles">
-    <header class="hero"><h1 class="app-title">Zahlen<span>reise</span></h1><p class="subtitle">Wer rechnet heute?</p></header>
+    ${mapSvg({ path: false })}
+    <header class="hero">
+      ${LOGO_DOTS}
+      <h1 class="app-title">Zahlen<span>reise</span></h1>
+      <p class="subtitle">Wer rechnet heute?</p>
+    </header>
     <div class="profile-grid">
-      ${d.profiles.map((p) => `<button class="profile-tile" data-id="${p.id}">${avatarHtml(p.avatar)}<span class="pname">${esc(p.name)}</span><span class="pstars">⭐ ${p.stars}</span></button>`).join('')}
-      <button class="profile-tile parent-tile" id="parentTile" aria-label="Elternbereich, gedrückt halten">
-        <span class="avatar emoji">🔒</span><span class="pname">Eltern</span><span class="hold-hint">gedrückt halten</span><span class="hold-ring"></span>
+      ${d.profiles.map((p, i) => `<button class="profile-tile" data-id="${p.id}" style="--i:${i};--tint:${tint(p)}">
+        <span class="ptile-blob">${avatarHtml(p.avatar)}</span>
+        <span class="pname">${esc(p.name)}</span>
+        <span class="chip-star">${ICON.star}<b>${p.stars}</b></span></button>`).join('')}
+      <button class="profile-tile parent-tile" id="parentTile" style="--i:${d.profiles.length}" aria-label="Elternbereich, gedrückt halten">
+        <span class="parent-lock">${ICON.lock}</span><span class="pname">Eltern</span><span class="hold-hint">gedrückt halten</span>
+        <svg class="hold-ring" viewBox="0 0 100 100" aria-hidden="true"><rect x="3" y="3" width="94" height="94" rx="16" pathLength="100"/></svg>
       </button>
     </div></div>`;
   $$('.profile-tile[data-id]', app).forEach((b) => b.addEventListener('click', () => {
@@ -52,7 +63,7 @@ function bindHold(el, cb) {
 function openParentGate() {
   const a = 6 + Math.floor(Math.random() * 4); const b = 6 + Math.floor(Math.random() * 4);
   let val = '';
-  const m = modal(`<div class="gate"><h2>Elternbereich</h2><p>Bitte löse die Rechnung:</p>
+  const m = modal(`<div class="gate"><span class="gate-lock">${ICON.lock}</span><h2>Elternbereich</h2><p>Bitte löse die Rechnung:</p>
     <div class="equation small"><span class="tok num">${a}</span><span class="tok op">×</span><span class="tok num">${b}</span><span class="tok op">=</span><span class="blank" id="gateBlank"></span></div>
     ${padHtml()}<button class="pill" id="gateCancel">Abbrechen</button></div>`);
   const blankEl = $('#gateBlank', m.el);
@@ -73,41 +84,46 @@ function showParents() {
   renderParents(app, { onClose: showProfiles, version: VERSION });
 }
 
-// ---------- Startseite des Kindes ----------
+// ---------- Weltenkarte des Kindes ----------
 function showHome(p) {
   current = p; applySettings(p);
   store.get().lastProfileId = p.id; store.save();
   const worlds = WORLDS.filter((w) => p.settings.worlds[w.id] !== false);
+  const open = worlds.filter((w) => worldUnlocked(p, w.id));
+  const here = open.length ? open[open.length - 1].id : 'zahlen';
+  const stations = worlds.map((w, i) => {
+    const isOpen = worldUnlocked(p, w.id); const prog = worldProgress(p, w.id);
+    const pos = STATIONS[w.id];
+    return `<button class="station ${isOpen ? '' : 'locked'}" data-w="${w.id}" style="left:${pos.x}%;top:${pos.y}%;--wc:${w.color};--p:${Math.round(prog * 100)};--i:${i}" aria-label="${w.name}${isOpen ? '' : ', noch geschlossen'}">
+      <span class="st-ring"><span class="st-disc">${LANDMARK[w.id]}</span></span>
+      <span class="st-name">${w.name}</span>
+      ${isOpen ? '' : `<span class="st-lock">${ICON.lock}</span>`}
+      ${w.id === here ? `<span class="st-me" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}</span>` : ''}
+    </button>`;
+  }).join('');
   app.innerHTML = `<div class="screen home">
-    <header class="topbar">
-      <button class="icon-btn" id="back" aria-label="Zurück">⬅️</button>
-      <div class="who">${avatarHtml(p.avatar)}<span>${esc(p.name)}</span></div>
-      <div class="star-count">⭐ <b>${p.stars}</b></div>
+    <div class="map">${mapSvg()}${stations}</div>
+    <header class="topbar floating">
+      <button class="icon-btn" id="back" aria-label="Zurück zur Profilwahl">${ICON.back}</button>
+      <div class="who" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}<span>${esc(p.name)}</span></div>
+      <div class="top-right">
+        <button class="chip-btn" id="album" aria-label="Sticker-Album">${ICON.book}<b>${p.stickers.length}</b></button>
+        <div class="chip-star big">${ICON.star}<b>${p.stars}</b></div>
+      </div>
     </header>
-    <div class="home-main">
-      <div class="home-left">
-        <button class="go-btn" id="go"><span class="go-icon">▶</span><span>Los!</span></button>
-        <button class="album-btn" id="album">📒 <span>Album</span> <b>${p.stickers.length}</b></button>
-      </div>
-      <div class="world-grid">
-        ${worlds.map((w) => {
-          const open = worldUnlocked(p, w.id); const prog = Math.round(worldProgress(p, w.id) * 100);
-          return `<button class="world-card ${open ? '' : 'locked'}" data-w="${w.id}" style="--wc:${w.color}">
-            <span class="w-icon">${w.icon}</span><span class="w-name">${w.name}</span>
-            <span class="w-bar"><span style="width:${prog}%"></span></span>
-            ${open ? '' : '<span class="w-lock">🔒</span>'}</button>`;
-        }).join('')}
-      </div>
-    </div></div>`;
+    <button class="go-btn" id="go" aria-label="Los, gemischte Aufgaben">${ICON.play}<span>Los!</span></button>
+  </div>`;
   $('#back', app).addEventListener('click', showProfiles);
   $('#go', app).addEventListener('click', () => startSession(null));
   $('#album', app).addEventListener('click', showAlbum);
-  $$('.world-card', app).forEach((b) => b.addEventListener('click', () => {
+  $$('.station', app).forEach((b) => b.addEventListener('click', () => {
     if (b.classList.contains('locked')) {
       b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+      sound.soft();
       speech.speak('Diese Welt öffnet sich bald. Übe weiter, dann geht sie auf!');
       return;
     }
+    sound.tap();
     startSession(b.dataset.w);
   }));
   speech.speak(`Hallo ${p.name}!`);
@@ -118,35 +134,55 @@ function startSession(worldId) {
   sound.unlock();
   session = new Session(current, worldId);
   const n = session.length;
-  app.innerHTML = `<div class="screen play">
+  const w = worldId ? WORLD_BY_ID[worldId] : null;
+  app.innerHTML = `<div class="screen play" style="--wc:${w ? w.color : '#6C4CF1'}">
     <header class="topbar">
-      <button class="icon-btn" id="quit" aria-label="Beenden">✕</button>
-      <div class="progress-dots">${Array.from({ length: n }, (_, i) => `<span class="pd" data-i="${i}"></span>`).join('')}</div>
-      <div class="tools"><button class="icon-btn" id="hint" aria-label="Hilfe">💡</button><button class="icon-btn" id="say" aria-label="Vorlesen">🔊</button></div>
+      <button class="icon-btn" id="quit" aria-label="Beenden">${ICON.close}</button>
+      <div class="trail" aria-label="Fortschritt">
+        <span class="trail-line"></span>
+        ${Array.from({ length: n }, (_, i) => `<span class="pd" data-i="${i}"></span>`).join('')}
+        <span class="trail-me" id="trailMe" style="--tint:${tint(current)}">${avatarHtml(current.avatar)}</span>
+      </div>
+      <div class="tools"><button class="icon-btn" id="hint" aria-label="Hilfe">${ICON.bulb}</button><button class="icon-btn" id="say" aria-label="Vorlesen">${ICON.speaker}</button></div>
     </header>
-    <main class="play-main"><section class="stage" id="stage"></section><aside class="side" id="side"></aside></main>
+    <main class="play-main">
+      <section class="stage" id="stageWrap">
+        ${w ? `<span class="stage-mark" aria-hidden="true">${LANDMARK[w.id]}</span>` : ''}
+        <div class="stage-inner" id="stage"></div>
+        <span class="buddy" id="buddy" style="--tint:${tint(current)}">${avatarHtml(current.avatar)}</span>
+      </section>
+      <aside class="side" id="side"></aside>
+    </main>
     <div class="toast" id="toast"></div></div>`;
   $('#quit', app).addEventListener('click', confirmQuit);
   $('#say', app).addEventListener('click', () => view && speech.speak(view.task.speak));
   $('#hint', app).addEventListener('click', () => {
     if (!view || view.locked) return;
-    session.useHint(); view.showHint();
+    session.useHint(); view.showHint(); buddy('think');
     speech.speak('Schau, das hilft dir.');
   });
   nextTask();
 }
 
+function buddy(mood) {
+  const b = $('#buddy', app); if (!b) return;
+  b.classList.remove('happy', 'think', 'cheer'); void b.offsetWidth; b.classList.add(mood);
+}
+
 function confirmQuit() {
-  const m = modal(`<div class="quit"><h2>Aufhören?</h2><div class="row"><button class="pill big yes">Ja</button><button class="pill big no">Weiter rechnen</button></div></div>`);
+  const m = modal(`<div class="quit"><h2>Aufhören?</h2><p class="muted">Dein Fortschritt ist gespeichert.</p><div class="row"><button class="pill big yes">Ja</button><button class="pill big primary no">Weiter rechnen</button></div></div>`);
   $('.yes', m.el).addEventListener('click', () => { m.close(); store.save(); showHome(current); });
   $('.no', m.el).addEventListener('click', () => m.close());
 }
 
 function updateProgressDots() {
+  const n = session.length;
   $$('.pd', app).forEach((d, i) => {
     const r = session.results[i];
     d.className = `pd ${r ? (r.correct ? 'ok' : 'tried') : ''} ${i === session.index ? 'now' : ''}`;
   });
+  const me = $('#trailMe', app);
+  if (me) me.style.left = `${(Math.min(session.index, n - 1) / (n - 1)) * 100}%`;
 }
 
 function nextTask() {
@@ -155,6 +191,7 @@ function nextTask() {
   if (!task) { finishSession(); return; }
   view = new TaskView($('#stage', app), $('#side', app), task, { onSubmit, onHint: () => session.useHint() });
   $('#hint', app).style.visibility = hasHint(task) ? 'visible' : 'hidden';
+  $('#buddy', app).classList.remove('happy', 'think', 'cheer');
   setTimeout(() => speech.speak(task.speak), 250);
 }
 
@@ -168,22 +205,22 @@ function onSubmit(value) {
   const res = session.answer(value);
   store.save();
   if (!res.final) {
-    sound.soft(); view.feedback('retry', res.message); speech.speak(res.message);
+    sound.soft(); view.feedback('retry', res.message); speech.speak(res.message); buddy('think');
     return;
   }
   if (res.correct) {
     const praise = PRAISE[Math.floor(Math.random() * PRAISE.length)];
-    sound.right(); view.feedback('right', `✓ ${praise}`); speech.speak(praise);
+    sound.right(); view.feedback('right', praise); speech.speak(praise); buddy('happy');
     sparkle($('.feedback', app));
     const up = res.events.find((e) => e.type === 'levelUp' || e.type === 'mastered');
-    if (up) toast(up.type === 'mastered' ? `🏅 ${SKILL_BY_ID[up.skill].name}: geschafft!` : '⬆️ Neue Stufe!');
+    if (up) { toast(up.type === 'mastered' ? `${SKILL_BY_ID[up.skill].name}: geschafft!` : 'Neue Stufe!'); confetti(40); }
     updateProgressDots();
-    setTimeout(nextTask, up ? 1700 : 1200);
+    setTimeout(nextTask, up ? 1800 : 1300);
   } else {
-    sound.soft(); view.showSolution();
+    sound.soft(); view.showSolution(); buddy('think');
     speech.speak(`Schau, so geht es: ${speakable(view.task.explain || '')}`);
     updateProgressDots();
-    $('#side', app).insertAdjacentHTML('beforeend', '<button class="next-btn" id="nextBtn">Weiter ➜</button>');
+    $('#side', app).insertAdjacentHTML('beforeend', `<button class="next-btn" id="nextBtn">Weiter ${ICON.next}</button>`);
     $('#nextBtn', app).addEventListener('click', nextTask);
   }
 }
@@ -193,17 +230,20 @@ function finishSession() {
   store.save(); store.backup();
   const p = current;
   const msgs = [];
-  r.events.filter((e) => e.type === 'levelUp').forEach((e) => msgs.push(`⬆️ ${SKILL_BY_ID[e.skill].name}: neue Stufe`));
-  r.events.filter((e) => e.type === 'mastered').forEach((e) => msgs.push(`🏅 ${SKILL_BY_ID[e.skill].name}: geschafft!`));
-  if (r.events.some((e) => e.type === 'reviewOk')) msgs.push('🔁 Gut wiederholt!');
-  const labels = ['Fertig gespielt', r.careful ? 'Sorgfältig' : '', r.progress ? 'Weitergekommen' : ''];
+  r.events.filter((e) => e.type === 'levelUp').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: neue Stufe`));
+  r.events.filter((e) => e.type === 'mastered').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: geschafft!`));
+  if (r.events.some((e) => e.type === 'reviewOk')) msgs.push('Gut wiederholt!');
+  const labels = ['Fertig gespielt', r.careful ? 'Sorgfältig' : '', r.progress ? 'Weitergekommen' : ''].filter(Boolean);
   app.innerHTML = `<div class="screen finish">
+    <div class="rays" aria-hidden="true"></div>
+    <span class="finish-me" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}</span>
     <h1>Geschafft, ${esc(p.name)}!</h1>
-    <div class="big-stars">${[0, 1, 2].map((i) => `<div class="star-slot"><span class="bstar ${i < r.stars ? 'won' : ''}" style="animation-delay:${0.3 + i * 0.45}s">⭐</span><small>${i < r.stars ? esc(labels.filter(Boolean)[i] || '') : ''}</small></div>`).join('')}</div>
+    <div class="big-stars">${[0, 1, 2].map((i) => `<div class="star-slot ${i === 1 ? 'mid' : ''}"><span class="bstar ${i < r.stars ? 'won' : ''}" style="--d:${0.35 + i * 0.45}s">${ICON.star}</span><small>${i < r.stars ? esc(labels[i] || '') : ''}</small></div>`).join('')}</div>
     ${r.newStickers.length ? `<div class="new-stickers"><p>Neuer Sticker!</p>${r.newStickers.map((s) => `<span class="sticker-big">${s}</span>`).join('')}</div>` : ''}
     ${msgs.length ? `<ul class="msgs">${msgs.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
-    <div class="row"><button class="pill big" id="again">🔁 Nochmal</button><button class="pill big primary" id="home">🏠 Fertig</button></div></div>`;
-  for (let i = 0; i < r.stars; i += 1) setTimeout(() => sound.star(i), 300 + i * 450);
+    <div class="row"><button class="pill big" id="again">${ICON.again} Nochmal</button><button class="pill big primary" id="home">${ICON.home} Zur Karte</button></div></div>`;
+  for (let i = 0; i < r.stars; i += 1) setTimeout(() => sound.star(i), 350 + i * 450);
+  setTimeout(() => confetti(r.stars * 25 + (r.newStickers.length ? 30 : 0)), 300 + r.stars * 450);
   if (r.newStickers.length) setTimeout(() => sound.fanfare(), 300 + r.stars * 450);
   speech.speak(`Geschafft! Du hast ${r.stars === 1 ? 'einen Stern' : `${r.stars} Sterne`} bekommen.`);
   const wid = session.worldId;
@@ -214,11 +254,14 @@ function finishSession() {
 // ---------- Album ----------
 function showAlbum() {
   const p = current;
-  const skillStickers = SKILLS.map((s) => ({ s: s.sticker, label: s.name, world: WORLD_BY_ID[s.world].icon }));
-  const bonus = BONUS_STICKERS.map((s, i) => ({ s, label: `${(i + 1) * 15} Sterne`, world: '⭐' }));
-  const cell = (x) => { const has = p.stickers.includes(x.s); return `<div class="sticker ${has ? 'has' : ''}"><span class="st">${has ? x.s : '?'}</span><small>${x.world} ${esc(x.label)}</small></div>`; };
+  const skillStickers = SKILLS.map((s) => ({ s: s.sticker, label: s.name, w: s.world }));
+  const bonus = BONUS_STICKERS.map((s, i) => ({ s, label: `${(i + 1) * 15} Sterne`, w: null }));
+  const cell = (x, i) => {
+    const has = p.stickers.includes(x.s); const wc = x.w ? WORLD_BY_ID[x.w].color : '#FFC531';
+    return `<div class="sticker ${has ? 'has' : ''}" style="--wc:${wc};--i:${i}"><span class="st">${has ? x.s : '?'}</span><small>${esc(x.label)}</small></div>`;
+  };
   app.innerHTML = `<div class="screen album">
-    <header class="topbar"><button class="icon-btn" id="back" aria-label="Zurück">⬅️</button><h2>📒 Album von ${esc(p.name)}</h2><div class="star-count">⭐ <b>${p.stars}</b></div></header>
+    <header class="topbar"><button class="icon-btn" id="back" aria-label="Zurück">${ICON.back}</button><h2>Album von ${esc(p.name)}</h2><div class="chip-star big">${ICON.star}<b>${p.stars}</b></div></header>
     <div class="album-scroll"><h3>Für Gelerntes</h3><div class="sticker-grid">${skillStickers.map(cell).join('')}</div>
     <h3>Für Sterne</h3><div class="sticker-grid">${bonus.map(cell).join('')}</div></div></div>`;
   $('#back', app).addEventListener('click', () => showHome(p));
@@ -231,7 +274,7 @@ function boot() {
   store.requestPersistence();
   showProfiles();
   document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !new URLSearchParams(location.search).has('nosw')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 }
