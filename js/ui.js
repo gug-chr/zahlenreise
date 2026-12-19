@@ -76,7 +76,7 @@ export function padHtml() {
 let voice = null;
 function pickVoice() {
   if (!('speechSynthesis' in window)) return null;
-  const vs = speechSynthesis.getVoices();
+  const vs = speechSynthesis.getVoices().filter((v) => v.localService !== false);
   const pref = (fn) => vs.find(fn);
   voice = pref((v) => v.lang === 'de-CH') || pref((v) => v.lang === 'de-DE' && /Anna|Petra|Helena/i.test(v.name))
     || pref((v) => v.lang === 'de-DE') || pref((v) => v.lang && v.lang.startsWith('de')) || null;
@@ -87,6 +87,16 @@ if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged 
 // iPad/iPhone: Safari spricht erst, nachdem einmal direkt in einem Fingertipp
 // gesprochen wurde. unlock() wird darum bei jedem Tipp aufgerufen (nur das erste Mal wirkt es).
 let speechUnlocked = false;
+// iPad im Stummmodus: Stimme und Töne bleiben sonst still. Mit «playback» und einer kurzen
+// stillen Tondatei schaltet Safari auf normale Wiedergabe (wie bei Musik).
+let silentEl = null;
+export function wakeAudio() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* ältere iPads */ }
+  try {
+    if (!silentEl) { silentEl = new Audio('./audio/stille.mp3'); silentEl.setAttribute('playsinline', ''); silentEl.preload = 'auto'; }
+    const pr = silentEl.play(); if (pr && pr.catch) pr.catch(() => {});
+  } catch (e) { /* egal */ }
+}
 let lastUtterance = null; // Referenz halten, sonst bricht Safari manchmal ab
 export const speech = {
   enabled: true,
@@ -95,6 +105,7 @@ export const speech = {
   unlock() {
     if (speechUnlocked || !this.available) return;
     speechUnlocked = true;
+    wakeAudio();
     try {
       const u = new SpeechSynthesisUtterance('');
       u.lang = 'de-DE';
@@ -129,11 +140,13 @@ export const speech = {
     info.push(`Stimmen: ${vs.length} (Deutsch: ${de.length})`);
     if (navigator.standalone) info.push('als App gestartet');
     let started = false; let err = '';
+    wakeAudio();
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance('Hallo! So klingt die Stimme.');
       u.lang = 'de-DE';
-      if (de[0]) u.voice = de.find((v) => v.lang === 'de-CH') || de.find((v) => v.lang === 'de-DE') || de[0];
+      if (!voice) pickVoice();
+      if (voice) { u.voice = voice; info.push(`Stimme: ${voice.name}`); }
       u.onstart = () => { started = true; };
       u.onerror = (e) => { err = e.error || 'Fehler'; };
       lastUtterance = u;
