@@ -75,7 +75,8 @@ export const SKILLS = [
       const n = level === 1 ? rnd(1, 5) : rnd(4, 10);
       return {
         skill: this.id, level, type: 'build', input: 'build', key: `${this.id}:${n}`,
-        cap: 10, answer: n, speak: `Lege ${say(n)} Punkte.`, title: `Lege ${n}`,
+        cap: 10, answer: n, title: `Lege ${n}`,
+        speak: `Tippe ${n === 1 ? 'einen Punkt' : `${say(n)} Punkte`} an. Dann drück auf den grünen Haken.`,
         explain: n > 5 ? `${n} sind 5 rote und ${n - 5} blaue Punkte` : `${n} rote Punkte`,
       };
     },

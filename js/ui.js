@@ -84,19 +84,49 @@ function pickVoice() {
 }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
 
+// iPad/iPhone: Safari spricht erst, nachdem einmal direkt in einem Fingertipp
+// gesprochen wurde. unlock() wird darum bei jedem Tipp aufgerufen (nur das erste Mal wirkt es).
+let speechUnlocked = false;
+let lastUtterance = null; // Referenz halten, sonst bricht Safari manchmal ab
 export const speech = {
   enabled: true,
-  speak(text) {
-    if (!this.enabled || !text || !('speechSynthesis' in window)) return;
+  onstate: null, // (sprichtGerade) => void, für den Lautsprecher-Knopf
+  get available() { return 'speechSynthesis' in window; },
+  unlock() {
+    if (speechUnlocked || !this.available) return;
+    speechUnlocked = true;
     try {
-      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0; u.lang = 'de-DE';
+      speechSynthesis.speak(u);
+    } catch (e) { /* egal */ }
+  },
+  speak(text) {
+    if (!this.enabled || !text || !this.available) return;
+    try {
+      if (!voice) pickVoice();
+      const busy = speechSynthesis.speaking || speechSynthesis.pending;
+      if (busy) speechSynthesis.cancel();
+      if (speechSynthesis.paused) speechSynthesis.resume();
       const u = new SpeechSynthesisUtterance(text);
       u.lang = (voice && voice.lang) || 'de-DE'; if (voice) u.voice = voice;
-      u.rate = 0.92; u.pitch = 1.05;
-      speechSynthesis.speak(u);
+      u.rate = 0.9; u.pitch = 1.05; u.volume = 1;
+      u.onstart = () => this.onstate && this.onstate(true);
+      u.onend = () => { if (lastUtterance === u && this.onstate) this.onstate(false); };
+      u.onerror = u.onend;
+      lastUtterance = u;
+      // Safari verschluckt einen Satz, der direkt nach cancel() kommt
+      if (busy && speechUnlocked) setTimeout(() => speechSynthesis.speak(u), 90);
+      else speechSynthesis.speak(u);
     } catch (e) { /* ohne Sprache weiter */ }
   },
-  stop() { try { speechSynthesis.cancel(); } catch (e) { /* egal */ } },
+  // Für den Elternbereich: welche Stimme wird benutzt?
+  voiceInfo() {
+    if (!this.available) return 'Dieser Browser kann nicht vorlesen.';
+    if (!voice) pickVoice();
+    return voice ? `${voice.name} (${voice.lang})` : 'Standardstimme Deutsch';
+  },
+  stop() { try { speechSynthesis.cancel(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
 };
 
 // ---------- Töne (Web Audio, keine Dateien) ----------

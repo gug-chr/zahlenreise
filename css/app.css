@@ -362,3 +362,18 @@ button { font-family: var(--font); color: var(--ink); border: 0; cursor: pointer
   .settings-grid, .sw { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Zahl legen: Zielzahl, Tipp-Hand, gestrichelte Ziel-Hilfe */
+.build-head { display: flex; align-items: center; justify-content: center; }
+.goal-num { display: inline-grid; place-items: center; min-width: 1.4em; height: 1.25em; padding: 0 .15em; font-size: clamp(64px, 8.5vw, 104px); font-weight: 700; line-height: 1; color: #fff; background: var(--wc, var(--accent)); border-radius: 28px; box-shadow: 0 8px 0 rgba(0, 0, 0, .16); animation: pop .5s var(--ease) both; }
+.build-dots { position: relative; }
+.tap-demo { position: absolute; left: calc(var(--dot) * .34 + var(--dot) * .5 - 26px); top: calc(var(--dot) * 1.2); font-size: 52px; line-height: 1; pointer-events: none; animation: tapdemo 1.3s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .2)); }
+#stage.tapped .tap-demo { display: none; }
+@keyframes tapdemo { 0%, 100% { transform: translateY(14px); } 45% { transform: translateY(-6px) scale(.92); } 55% { transform: translateY(-6px) scale(.92); } }
+.dot.goal.empty { border: 4px dashed var(--wc, var(--accent)); background: #FFF7E6; animation: goalpulse 1.2s ease-in-out infinite; }
+@keyframes goalpulse { 50% { transform: scale(1.08); } }
+.key-ok.ready { animation: okpulse 1.4s ease-in-out infinite; }
+@keyframes okpulse { 0%, 100% { box-shadow: 0 6px 0 #137445, 0 0 0 0 rgba(30, 154, 92, .45); } 50% { box-shadow: 0 6px 0 #137445, 0 0 0 16px rgba(30, 154, 92, 0); } }
+.say-btn.speaking { animation: okpulse 1s ease-in-out infinite; color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .tap-demo, .dot.goal.empty, .key-ok.ready, .say-btn.speaking { animation: none; } }
+.dot.over { opacity: .35; border-style: dashed; }

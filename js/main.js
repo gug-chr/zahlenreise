@@ -8,7 +8,7 @@ import { avatarHtml } from './avatars.js';
 import { ICON, LANDMARK, STATIONS, mapSvg, LOGO_DOTS, AVATAR_TINT } from './art.js';
 import { renderParents, modal } from './parents.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
@@ -143,7 +143,7 @@ function startSession(worldId) {
         ${Array.from({ length: n }, (_, i) => `<span class="pd" data-i="${i}"></span>`).join('')}
         <span class="trail-me" id="trailMe" style="--tint:${tint(current)}">${avatarHtml(current.avatar)}</span>
       </div>
-      <div class="tools"><button class="icon-btn" id="hint" aria-label="Hilfe">${ICON.bulb}</button><button class="icon-btn" id="say" aria-label="Vorlesen">${ICON.speaker}</button></div>
+      <div class="tools"><button class="icon-btn" id="hint" aria-label="Hilfe">${ICON.bulb}</button><button class="icon-btn say-btn" id="say" aria-label="Nochmal vorlesen">${ICON.speaker}</button></div>
     </header>
     <main class="play-main">
       <section class="stage" id="stageWrap">
@@ -192,7 +192,7 @@ function nextTask() {
   view = new TaskView($('#stage', app), $('#side', app), task, { onSubmit, onHint: () => session.useHint() });
   $('#hint', app).style.visibility = hasHint(task) ? 'visible' : 'hidden';
   $('#buddy', app).classList.remove('happy', 'think', 'cheer');
-  setTimeout(() => speech.speak(task.speak), 250);
+  speech.speak(task.speak); // direkt, damit es auf dem iPad im Fingertipp passiert
 }
 
 function toast(text) {
@@ -273,9 +273,19 @@ function boot() {
   store.load();
   store.requestPersistence();
   showProfiles();
-  document.addEventListener('pointerdown', () => sound.unlock(), { once: true });
+  // Ton und Stimme bei jedem Fingertipp freischalten (iPad braucht das)
+  const unlockAll = () => { sound.unlock(); speech.unlock(); };
+  ['touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, unlockAll, { capture: true, passive: true }));
+  speech.onstate = (on) => { const b = document.getElementById('say'); if (b) b.classList.toggle('speaking', on); };
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !new URLSearchParams(location.search).has('nosw')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+    // Neue Version: neu laden, sobald gerade keine Runde läuft
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      const tryReload = () => { if (!document.querySelector('.screen.play')) location.reload(); else setTimeout(tryReload, 3000); };
+      tryReload();
+    });
   }
 }
 

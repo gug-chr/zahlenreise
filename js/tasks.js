@@ -10,7 +10,7 @@ function hintHtml(task) {
   const h = task.hint;
   if (!h) {
     if (task.type === 'count') return dotsHtml(task.dots, {}).replace('class="dots', 'class="dots numbered');
-    if (task.type === 'build') return '<div class="help-text"><span class="mini red"></span> 5 rote Punkte, <span class="mini blue"></span> 5 blaue Punkte</div>';
+    if (task.type === 'build') return ''; // Hilfe erscheint direkt in den Punkten (Ziel gestrichelt)
     return '';
   }
   if (h.cap) return dotsHtml(h, { small: true });
@@ -43,7 +43,8 @@ export class TaskView {
           <div class="answer-line">${blank()}</div>`;
         break;
       case 'build':
-        main = `<div class="title-big">${esc(t.title)}</div><div class="build-dots">${dotsHtml({ cap: t.cap }, { interactive: true, filled: 0 })}</div>
+        main = `<div class="build-head" aria-label="${esc(t.title)}"><span class="goal-num">${t.answer}</span></div>
+          <div class="build-dots">${dotsHtml({ cap: t.cap }, { interactive: true, filled: 0 })}<span class="tap-demo" aria-hidden="true">👆</span></div>
           <div class="build-count"><span class="tok num" id="buildCount">0</span></div>`;
         break;
       case 'equation':
@@ -77,6 +78,7 @@ export class TaskView {
       }
       default: main = '<p>?</p>';
     }
+    this.stage.classList.remove('tapped');
     this.stage.innerHTML = `<div class="task task-${t.type}">${main}</div>
       <div class="help ${t.showHelp ? 'on' : ''}">${t.showHelp ? hintHtml(t) : ''}</div>
       <div class="feedback" aria-live="polite"></div>`;
@@ -91,6 +93,7 @@ export class TaskView {
     this.bind();
     if (t.flash) this.flash();
     if (t.type === 'numberline' && t.showHelp) this.applyLineHint();
+    if (t.type === 'build' && t.showHelp) { this.goalHint = true; this.updateBuild(); }
   }
 
   bind() {
@@ -107,6 +110,7 @@ export class TaskView {
         const d = e.target.closest('.dot'); if (!d || this.locked) return;
         const i = Number(d.dataset.i) + 1;
         this.filled = this.filled === i ? i - 1 : i;
+        this.stage.classList.add('tapped');
         sound.tap(); this.updateBuild();
       });
       const r = $('.reset', this.side); if (r) r.addEventListener('click', () => { if (!this.locked) { this.filled = 0; this.updateBuild(); } });
@@ -131,8 +135,10 @@ export class TaskView {
   }
 
   updateBuild() {
-    $$('.dot', this.stage).forEach((d, i) => { d.className = `dot ${i < this.filled ? 'five' : 'empty'} ${i % 10 < 5 ? 'p1' : 'p2'}`; });
+    const goal = this.goalHint ? this.task.answer : 0;
+    $$('.dot', this.stage).forEach((d, i) => { d.className = `dot ${i < this.filled ? 'five' : 'empty'} ${i % 10 < 5 ? 'p1' : 'p2'}${i < goal ? ' goal' : ''}${goal && i >= goal && i < this.filled ? ' over' : ''}`; });
     $('#buildCount', this.stage).textContent = this.filled;
+    const ok = $('.key-ok', this.side); if (ok) ok.classList.toggle('ready', this.filled > 0 && !this.locked);
   }
 
   redrawLine(extra = {}) {
@@ -159,6 +165,7 @@ export class TaskView {
   showHint() {
     const t = this.task;
     if (t.type === 'numberline') { this.applyLineHint(); return; }
+    if (t.type === 'build') { this.goalHint = true; this.updateBuild(); return; }
     if (t.flash) { this.flash(); }
     const h = $('.help', this.stage);
     h.innerHTML = hintHtml(t); h.classList.add('on');
@@ -209,7 +216,7 @@ export class TaskView {
     if (t.input === 'choice') {
       $$('.choice', this.side).forEach((b) => { if (t.choices[Number(b.dataset.c)].value === t.answer) b.classList.add('right-choice'); else b.classList.add('dim'); });
     }
-    if (t.input === 'build') { this.filled = t.answer; this.updateBuild(); }
+    if (t.input === 'build') { this.filled = t.answer; this.goalHint = false; this.updateBuild(); }
     if (t.input === 'tap') this.redrawLine({ solution: t.answer, marker: this.tapValue });
     if (t.flash) { const d = $('.count-dots', this.stage); if (d) d.classList.remove('hidden'); }
     const h = $('.help', this.stage);

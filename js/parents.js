@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import { WORLDS, SKILLS, skillsOfWorld } from './curriculum.js';
 import { skillProgress, worldProgress, worldUnlocked, skillAvailable, skillState, strengths, REVIEW_DAYS, PRESETS, applyPreset } from './engine.js';
-import { esc, $, $$ } from './ui.js';
+import { esc, $, $$, speech } from './ui.js';
 import { avatarHtml, ALL_AVATARS } from './avatars.js';
 
 export function modal(html) {
@@ -119,6 +119,8 @@ function settings(p) {
       <label class="sel">Aufgaben pro Runde <select data-set="sessionLength">
         ${[6, 8, 10, 12, 15].map((n) => `<option value="${n}" ${s.sessionLength === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       ${toggle('voice', s.voice !== false, '🔊 Aufgaben vorlesen')}
+      <div class="voice-test"><button class="pill sm" id="voiceTest">▶ Stimme testen</button> <span class="muted small" id="voiceInfo"></span></div>
+      <p class="muted small">Hört man nichts: Lautstärke am iPad hoch und Stummschalter aus. Bessere Stimme: iPad-Einstellungen › Bedienungshilfen › Gesprochene Inhalte › Stimmen › Deutsch.</p>
       ${toggle('sound', s.sound !== false, '🎵 Töne')}
       ${toggle('autoHelp', s.autoHelp !== false, '💡 Nach Fehlern Hilfe automatisch zeigen')}
     </section></div>
@@ -150,6 +152,13 @@ function dataTab(version) {
 }
 
 function bindBody(root, p, rerender) {
+  const vt = $('#voiceTest', root);
+  if (vt) vt.addEventListener('click', () => {
+    const was = speech.enabled; speech.enabled = true;
+    speech.speak('Hallo! So klingt die Stimme. Lege drei Punkte.');
+    speech.enabled = was;
+    $('#voiceInfo', root).textContent = speech.voiceInfo();
+  });
   // Einstellungen
   $$('[data-set]', root).forEach((el) => el.addEventListener('change', () => {
     const k = el.dataset.set;
