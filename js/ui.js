@@ -1,0 +1,140 @@
+// Bausteine: Zehnerpunkte, Zahlenstrahl, Zifferntastatur, Sprache, Töne.
+
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const $ = (sel, root = document) => root.querySelector(sel);
+export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+// ---------- Zehnerpunkte ----------
+// spec: { cap: 10|20, segments: [{count, cls}], crossLast: k }
+export function dotsHtml(spec, { interactive = false, filled = 0, small = false } = {}) {
+  const cap = spec ? spec.cap : 10;
+  const cls = new Array(cap).fill('empty');
+  if (spec && spec.segments) {
+    let i = 0;
+    spec.segments.forEach((s) => { for (let k = 0; k < s.count && i < cap; k += 1, i += 1) cls[i] = s.cls; });
+    const total = i;
+    for (let k = 0; k < (spec.crossLast || 0); k += 1) { const j = total - 1 - k; if (j >= 0) cls[j] += ' crossed'; }
+  }
+  if (interactive) for (let i = 0; i < cap; i += 1) cls[i] = i < filled ? 'five' : 'empty';
+  const rows = [];
+  for (let r = 0; r < cap / 10; r += 1) {
+    let row = '';
+    for (let c = 0; c < 10; c += 1) {
+      const idx = r * 10 + c;
+      const pos = c < 5 ? 'p1' : 'p2';
+      row += `<button class="dot ${cls[idx]} ${pos}" data-i="${idx}" ${interactive ? '' : 'tabindex="-1" disabled'} aria-label="Punkt ${idx + 1}"></button>`;
+      if (c === 4) row += '<span class="dot-gap"></span>';
+    }
+    rows.push(`<div class="dot-row">${row}</div>`);
+  }
+  return `<div class="dots ${small ? 'small' : ''} ${interactive ? 'interactive' : ''}">${rows.join('')}</div>`;
+}
+
+// ---------- Zahlenstrahl (SVG) ----------
+export function numberLineHtml({ max = 10, labels = [0, 5, 10], arrow = null, marks = [], marker = null, solution = null }) {
+  const W = 1000; const x0 = 50; const x1 = 950; const y = 90;
+  const X = (v) => x0 + ((x1 - x0) * v) / max;
+  let s = `<svg class="numberline" viewBox="0 0 ${W} 170" preserveAspectRatio="xMidYMid meet">`;
+  s += `<line x1="${x0 - 20}" y1="${y}" x2="${x1 + 30}" y2="${y}" stroke="#4a4458" stroke-width="5" stroke-linecap="round"/>`;
+  s += `<path d="M${x1 + 30} ${y - 12} L${x1 + 48} ${y} L${x1 + 30} ${y + 12}z" fill="#4a4458"/>`;
+  for (let v = 0; v <= max; v += 1) {
+    const big = v % 5 === 0;
+    s += `<line x1="${X(v)}" y1="${y - (big ? 26 : 16)}" x2="${X(v)}" y2="${y + (big ? 26 : 16)}" stroke="#4a4458" stroke-width="${big ? 5 : 3}" stroke-linecap="round"/>`;
+  }
+  marks.forEach((v) => { s += `<circle cx="${X(v)}" cy="${y}" r="13" fill="#ffb547" stroke="#fff" stroke-width="3"/>`; });
+  labels.forEach((v) => { s += `<text x="${X(v)}" y="${y + 66}" text-anchor="middle" class="nl-label">${v}</text>`; });
+  if (arrow !== null) s += `<path d="M${X(arrow)} ${y - 32} l-18 -30 h36z" fill="#f0719a"/>`;
+  if (marker !== null) s += `<circle cx="${X(marker)}" cy="${y}" r="17" fill="#5aa9e6" stroke="#fff" stroke-width="4"/>`;
+  if (solution !== null) s += `<circle cx="${X(solution)}" cy="${y}" r="19" fill="none" stroke="#4cc38a" stroke-width="6"/><text x="${X(solution)}" y="${y - 40}" text-anchor="middle" class="nl-label sol">${solution}</text>`;
+  s += `<rect class="nl-hit" x="0" y="0" width="${W}" height="170" fill="transparent"/>`;
+  return `${s}</svg>`;
+}
+
+// Tipp auf den Zahlenstrahl -> nächster Strich
+export function numberLineValueAt(svg, clientX, max = 10) {
+  const r = svg.getBoundingClientRect();
+  // viewBox 1000 breit, preserveAspectRatio meet: echte Skalierung berechnen
+  const scale = Math.min(r.width / 1000, r.height / 170);
+  const offX = (r.width - 1000 * scale) / 2;
+  const vx = (clientX - r.left - offX) / scale;
+  const v = Math.round(((vx - 50) / 900) * max);
+  return Math.max(0, Math.min(max, v));
+}
+
+// ---------- Zifferntastatur ----------
+export function padHtml() {
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'del', '0', 'ok'];
+  return `<div class="pad">${keys.map((k) => {
+    if (k === 'del') return '<button class="key key-del" data-k="del" aria-label="Löschen">⌫</button>';
+    if (k === 'ok') return '<button class="key key-ok" data-k="ok" aria-label="Fertig">✓</button>';
+    return `<button class="key" data-k="${k}">${k}</button>`;
+  }).join('')}</div>`;
+}
+
+// ---------- Sprache ----------
+let voice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices();
+  const pref = (fn) => vs.find(fn);
+  voice = pref((v) => v.lang === 'de-CH') || pref((v) => v.lang === 'de-DE' && /Anna|Petra|Helena/i.test(v.name))
+    || pref((v) => v.lang === 'de-DE') || pref((v) => v.lang && v.lang.startsWith('de')) || null;
+  return voice;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+
+export const speech = {
+  enabled: true,
+  speak(text) {
+    if (!this.enabled || !text || !('speechSynthesis' in window)) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = (voice && voice.lang) || 'de-DE'; if (voice) u.voice = voice;
+      u.rate = 0.92; u.pitch = 1.05;
+      speechSynthesis.speak(u);
+    } catch (e) { /* ohne Sprache weiter */ }
+  },
+  stop() { try { speechSynthesis.cancel(); } catch (e) { /* egal */ } },
+};
+
+// ---------- Töne (Web Audio, keine Dateien) ----------
+let ctx = null;
+export const sound = {
+  enabled: true,
+  unlock() {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  },
+  tone(freq, start, dur, type = 'sine', vol = 0.18) {
+    if (!this.enabled || !ctx) return;
+    const t0 = ctx.currentTime + start;
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    o.connect(g); g.connect(ctx.destination); o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  right() { this.tone(660, 0, 0.18); this.tone(880, 0.1, 0.3); },
+  soft() { this.tone(330, 0, 0.25, 'triangle', 0.12); },
+  tap() { this.tone(520, 0, 0.06, 'sine', 0.06); },
+  star(i = 0) { this.tone(784 + i * 196, 0, 0.35, 'triangle', 0.16); },
+  fanfare() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.12, 0.35, 'triangle', 0.15)); },
+};
+
+// Kleines Konfetti / Funkeln
+export function sparkle(el, n = 14) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !el) return;
+  const r = el.getBoundingClientRect();
+  const colors = ['#ffb547', '#4cc38a', '#5aa9e6', '#f0719a', '#9b7fe6'];
+  for (let i = 0; i < n; i += 1) {
+    const s = document.createElement('span');
+    s.className = 'spark';
+    s.style.left = `${r.left + r.width / 2}px`; s.style.top = `${r.top + r.height / 2}px`;
+    s.style.background = colors[i % colors.length];
+    const ang = (Math.PI * 2 * i) / n; const dist = 70 + Math.random() * 70;
+    s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`); s.style.setProperty('--dy', `${Math.sin(ang) * dist}px`);
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), 900);
+  }
+}
