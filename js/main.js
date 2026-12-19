@@ -8,7 +8,7 @@ import { avatarHtml } from './avatars.js';
 import { ICON, LANDMARK, STATIONS, mapSvg, LOGO_DOTS, AVATAR_TINT } from './art.js';
 import { renderParents, modal } from './parents.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;

@@ -96,8 +96,8 @@ export const speech = {
     if (speechUnlocked || !this.available) return;
     speechUnlocked = true;
     try {
-      const u = new SpeechSynthesisUtterance(' ');
-      u.volume = 0; u.lang = 'de-DE';
+      const u = new SpeechSynthesisUtterance('');
+      u.lang = 'de-DE';
       speechSynthesis.speak(u);
     } catch (e) { /* egal */ }
   },
@@ -119,6 +119,32 @@ export const speech = {
       if (busy && speechUnlocked) setTimeout(() => speechSynthesis.speak(u), 90);
       else speechSynthesis.speak(u);
     } catch (e) { /* ohne Sprache weiter */ }
+  },
+  // Für den Elternbereich: einfachster möglicher Test, direkt im Fingertipp, mit Bericht
+  test(report) {
+    const info = [];
+    if (!this.available) { report('Dieser Browser hat keine Sprachausgabe.'); return; }
+    const vs = speechSynthesis.getVoices();
+    const de = vs.filter((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
+    info.push(`Stimmen: ${vs.length} (Deutsch: ${de.length})`);
+    if (navigator.standalone) info.push('als App gestartet');
+    let started = false; let err = '';
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance('Hallo! So klingt die Stimme.');
+      u.lang = 'de-DE';
+      if (de[0]) u.voice = de.find((v) => v.lang === 'de-CH') || de.find((v) => v.lang === 'de-DE') || de[0];
+      u.onstart = () => { started = true; };
+      u.onerror = (e) => { err = e.error || 'Fehler'; };
+      lastUtterance = u;
+      speechSynthesis.speak(u);
+      speechUnlocked = true;
+    } catch (e) { err = String(e.message || e); }
+    report(info.join(' · ') + ' · prüfe …');
+    setTimeout(() => {
+      const res = started || speechSynthesis.speaking ? 'Stimme hat gestartet' : 'Stimme hat NICHT gestartet';
+      report(`${info.join(' · ')} · ${res}${err ? ` · Fehler: ${err}` : ''}`);
+    }, 1500);
   },
   // Für den Elternbereich: welche Stimme wird benutzt?
   voiceInfo() {

@@ -154,10 +154,7 @@ function dataTab(version) {
 function bindBody(root, p, rerender) {
   const vt = $('#voiceTest', root);
   if (vt) vt.addEventListener('click', () => {
-    const was = speech.enabled; speech.enabled = true;
-    speech.speak('Hallo! So klingt die Stimme. Lege drei Punkte.');
-    speech.enabled = was;
-    $('#voiceInfo', root).textContent = speech.voiceInfo();
+    speech.test((t) => { $('#voiceInfo', root).textContent = t; });
   });
   // Einstellungen
   $$('[data-set]', root).forEach((el) => el.addEventListener('change', () => {
