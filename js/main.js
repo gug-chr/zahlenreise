@@ -6,9 +6,11 @@ import { TaskView, hasHint } from './tasks.js';
 import { esc, $, $$, speech, sound, sparkle, confetti, padHtml } from './ui.js';
 import { avatarHtml } from './avatars.js';
 import { ICON, LANDMARK, STATIONS, mapSvg, LOGO_DOTS, AVATAR_TINT } from './art.js';
+import { SPEED } from './speed.js';
+import { showSpeedland, debugRun } from './speedland.js';
 import { renderParents, modal } from './parents.js';
 
-export const VERSION = '1.2.2';
+export const VERSION = '1.3.0';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
@@ -101,8 +103,11 @@ function showHome(p) {
       ${w.id === here ? `<span class="st-me" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}</span>` : ''}
     </button>`;
   }).join('');
+  // Speedland ist immer offen und zählt nicht zum Lernweg
+  const speedStation = p.settings.worlds.speed === false ? '' : `<button class="station speed-station" data-w="speed" style="left:${STATIONS.speed.x}%;top:${STATIONS.speed.y}%;--wc:${SPEED.color};--p:100;--i:${worlds.length}" aria-label="${SPEED.name}">
+      <span class="st-ring"><span class="st-disc">${LANDMARK.speed}</span></span><span class="st-name">${SPEED.name}</span></button>`;
   app.innerHTML = `<div class="screen home">
-    <div class="map">${mapSvg()}${stations}</div>
+    <div class="map">${mapSvg()}${stations}${speedStation}</div>
     <header class="topbar floating">
       <button class="icon-btn" id="back" aria-label="Zurück zur Profilwahl">${ICON.back}</button>
       <div class="who" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}<span>${esc(p.name)}</span></div>
@@ -124,6 +129,7 @@ function showHome(p) {
       return;
     }
     sound.tap();
+    if (b.dataset.w === 'speed') { showSpeedland(app, p, showHome); return; }
     startSession(b.dataset.w);
   }));
   speech.speak(`Hallo ${p.name}!`);
@@ -293,5 +299,6 @@ boot();
 
 // Nur für automatische Tests: ?debug=1 löst die aktuelle Aufgabe
 if (new URLSearchParams(location.search).has('debug')) {
+  window.__speedRun = debugRun;
   window.__solve = () => view && !view.locked && onSubmit(view.task.answer);
 }

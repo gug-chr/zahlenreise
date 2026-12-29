@@ -25,6 +25,15 @@ Auf der Profilseite die Kachel **«Eltern»** etwa eine Sekunde gedrückt halten
 Dort gibt es: Übersicht und Stärken pro Kind, Lernwelten ein/aus, Startpunkt (Anfang/Mitte 1. Klasse, 2. Klasse),
 Stufe pro Kompetenz, Tempo, Rundenlänge, Vorlesen, Profile verwalten und **Datensicherung** (bitte ab und zu speichern).
 
+## Speedland
+
+Immer offen, zählt nicht zum Lernweg (Stufen der Kompetenzen bleiben unverändert). Zahlenraum bis 5, 10 oder 20, vier Formate:
+
+- **Punkte-Blitz:** 12 Aufgaben. Die Punkte blitzen auf, die Antwort wird eingetippt. Richtig = nächstes Mal kürzer (3 s bis 0,3 s), falsch = etwas länger.
+- **Punkte-Minute, Rechen-Minute, Mix-Minute:** 60 Sekunden lang möglichst viele Aufgaben, Antwort mit einem Tipp. Minus kommt vor, sobald der Minus-Berg offen ist.
+
+Rekorde gelten pro Kind, Format und Zahlenraum. Abschaltbar im Elternbereich unter Lernwelten.
+
 ## Aufbau
 
 | Datei | Inhalt |
@@ -35,6 +44,7 @@ Stufe pro Kompetenz, Tempo, Rundenlänge, Vorlesen, Profile verwalten und **Date
 | `js/store.js` | Lokale Speicherung, Sicherung, Import/Export |
 | `js/tasks.js`, `js/ui.js` | Aufgabendarstellung, Zehnerpunkte, Zahlenstrahl, Zifferntastatur, Sprache, Töne |
 | `js/main.js`, `js/parents.js`, `js/avatars.js` | Bildschirme, Elternbereich, Profilbilder |
+| `js/speed.js`, `js/speedland.js` | Speedland: Regeln und Aufgaben, Bildschirme |
 | `tests/run-tests.mjs` | Prüft alle Aufgaben auf Korrektheit und simuliert das Lernsystem (`node tests/run-tests.mjs`) |
 
 Neue Version veröffentlichen: Dateien ändern, in `sw.js` die `VERSION` erhöhen, hochladen.
