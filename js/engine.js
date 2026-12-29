@@ -127,6 +127,17 @@ export function diagnose(task, ans) {
   return null;
 }
 
+// Sterne gutschreiben, alle 15 Sterne gibt es einen Bonus-Sticker. Rückgabe: neue Sticker
+export function awardStars(p, stars) {
+  const before = Math.floor(p.stars / 15); p.stars += stars; const after = Math.floor(p.stars / 15);
+  const fresh = [];
+  for (let i = before; i < after; i += 1) {
+    const s = BONUS_STICKERS[i % BONUS_STICKERS.length];
+    if (!p.stickers.includes(s)) { p.stickers.push(s); fresh.push(s); }
+  }
+  return fresh;
+}
+
 // ---------- Runde ----------
 export class Session {
   constructor(profile, worldId = null) {
@@ -255,14 +266,8 @@ export class Session {
     const progress = this.events.some((e) => ['levelUp', 'mastered', 'reviewOk'].includes(e.type));
     if (careful) stars += 1;
     if (progress) stars += 1;
-    const before = p.stars;
-    p.stars += stars;
     const newStickers = this.events.filter((e) => e.type === 'mastered').map((e) => SKILL_BY_ID[e.skill].sticker);
-    const bonusBefore = Math.floor(before / 15); const bonusAfter = Math.floor(p.stars / 15);
-    for (let i = bonusBefore; i < bonusAfter; i += 1) {
-      const s = BONUS_STICKERS[i % BONUS_STICKERS.length];
-      if (!p.stickers.includes(s)) { p.stickers.push(s); newStickers.push(s); }
-    }
+    newStickers.push(...awardStars(p, stars));
     const perSkill = {};
     this.results.forEach((r) => {
       perSkill[r.skill] = perSkill[r.skill] || { n: 0, ok: 0 };

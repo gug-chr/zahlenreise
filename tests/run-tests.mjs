@@ -1,6 +1,7 @@
 // Prüft alle Aufgaben-Generatoren und das Lernsystem. Start: node tests/run-tests.mjs
 import { SKILLS, validateTask } from '../js/curriculum.js';
 import { Session, recordResult, worldUnlocked, applyPreset, PRESETS } from '../js/engine.js';
+import { RANGES, FORMATS, TEMPO_MS, speedTask, nextTempo, startTempo, finishSpeed, recordOf } from '../js/speed.js';
 import { newProfile } from '../js/store.js';
 
 let fails = 0;
@@ -72,6 +73,34 @@ for (const k of Object.keys(PRESETS)) {
   while ((t2 = s2.next())) { check(validateTask(t2).length === 0, `Preset ${k}`); s2.answer(t2.answer); }
   console.log(`Startpunkt ${k}: offene Welten`, ['zahlen', 'plus', 'minus', 'raetsel', 'zwanzig'].filter((w) => worldUnlocked(pp, w)).join(','));
 }
+
+// 6) Speedland: Aufgaben richtig und mit einer Taste beantwortbar, Tempo, Rekorde, Sterne
+for (const f of FORMATS) for (const r of RANGES) for (const minus of [false, true]) {
+  let prev = null; let sawMinus = false;
+  for (let i = 0; i < 3000; i += 1) {
+    const x = speedTask(f.id, r, { minus, lastKey: prev });
+    check(Number.isInteger(x.answer) && x.answer >= 1 && x.answer <= r, `Speed ${f.id}/${r}: Antwort ${x.answer}`);
+    check(x.key !== prev, `Speed ${f.id}/${r}: Wiederholung`);
+    check(f.kinds.includes(x.kind), `Speed ${f.id}: falsche Art`);
+    if (x.kind === 'calc') {
+      check((x.op === '+' ? x.a + x.b : x.a - x.b) === x.answer && x.a >= 1 && x.b >= 1 && x.a <= r, `Speed Rechnung ${x.key}`);
+      if (x.op === '-') sawMinus = true;
+    }
+    prev = x.key;
+  }
+  check(sawMinus === (minus && f.kinds.includes('calc')), `Speed ${f.id}/${r}: Minus ${minus}`);
+}
+check(TEMPO_MS.every((v, i) => !i || v < TEMPO_MS[i - 1]), 'Tempo wird kürzer');
+check(nextTempo(1, false) === 1 && nextTempo(10, true) === 10 && nextTempo(4, true) === 5 && nextTempo(4, false) === 3, 'Tempo-Stufen');
+check(startTempo(0) === 1 && startTempo(10) === 7, 'Start-Tempo');
+const sp = newProfile('Speed', 'trex'); sp.stars = 13;
+const s1 = finishSpeed(sp, { format: 'punkte', range: 10, correct: 9, tasks: 10, score: 9, seconds: 60 });
+check(s1.stars === 3 && s1.isRecord && recordOf(sp, 'punkte', 10) === 9 && recordOf(sp, 'punkte', 20) === 0, 'Speed Rekord');
+check(sp.stars === 16 && s1.newStickers.length === 1, 'Speed Bonus-Sticker bei 15 Sternen');
+const s3 = finishSpeed(sp, { format: 'punkte', range: 10, correct: 5, tasks: 10, score: 5, seconds: 60 });
+check(s3.stars === 1 && !s3.isRecord && recordOf(sp, 'punkte', 10) === 9, 'Speed kein Rekord');
+check(finishSpeed(sp, { format: 'mix', range: 5, correct: 0, tasks: 0, score: 0, seconds: 60 }).stars === 0 && sp.history.length === 2, 'Speed ohne Antwort zählt nicht');
+check(Object.keys(sp.skills).length === 0, 'Speed verändert Lernstand nicht');
 
 console.log(fails ? `\n${fails} Fehler` : '\nAlle Tests bestanden.');
 process.exit(fails ? 1 : 0);

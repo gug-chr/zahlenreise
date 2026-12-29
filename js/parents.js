@@ -2,6 +2,7 @@
 import * as store from './store.js';
 import { WORLDS, SKILLS, skillsOfWorld } from './curriculum.js';
 import { skillProgress, worldProgress, worldUnlocked, skillAvailable, skillState, strengths, REVIEW_DAYS, PRESETS, applyPreset } from './engine.js';
+import { SPEED, FORMATS, FORMAT_BY_ID, RANGES, recordOf, tempoText } from './speed.js';
 import { esc, $, $$, speech } from './ui.js';
 import { avatarHtml, ALL_AVATARS } from './avatars.js';
 
@@ -75,7 +76,10 @@ function overview(p) {
     return `<h3 style="--wc:${w.color}" class="wh">${w.icon} ${w.name} ${worldUnlocked(p, w.id) ? '' : '🔒'} <small>${pct(worldProgress(p, w.id))}</small></h3>
       <table class="ptable"><thead><tr><th>Kompetenz</th><th>Fortschritt</th><th>Aufgaben</th><th>Punkte</th><th>Stand</th></tr></thead><tbody>${rows}</tbody></table>`;
   }).join('');
-  const hist = h.slice(0, 12).map((x) => `<tr><td>${fmtDate(x.date)} ${fmtTime(x.date)}</td><td>${x.world === 'mix' ? '▶ Los!' : (WORLDS.find((w) => w.id === x.world) || {}).name || x.world}</td><td class="num">${x.correct}/${x.tasks}</td><td class="num">${'⭐'.repeat(x.stars)}</td><td class="num">${Math.max(1, Math.round(x.seconds / 60))} min</td></tr>`).join('');
+  const recTxt = (f, r) => { const v = recordOf(p, f.id, r); return !v ? '–' : f.id === 'blitz' ? tempoText(v) : `${v} richtig`; };
+  const speedBlock = `<h3 style="--wc:${SPEED.color}" class="wh">${SPEED.icon} ${SPEED.name} <small>Rekorde</small></h3>
+    <table class="ptable"><thead><tr><th>Format</th>${RANGES.map((r) => `<th>bis ${r}</th>`).join('')}</tr></thead><tbody>${FORMATS.map((f) => `<tr><td>${f.name}</td>${RANGES.map((r) => `<td class="num">${recTxt(f, r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const hist = h.slice(0, 12).map((x) => `<tr><td>${fmtDate(x.date)} ${fmtTime(x.date)}</td><td>${x.world === 'mix' ? '▶ Los!' : x.world === SPEED.id ? `${SPEED.name}: ${FORMAT_BY_ID[x.format].name} bis ${x.range}` : (WORLDS.find((w) => w.id === x.world) || {}).name || x.world}</td><td class="num">${x.correct}/${x.tasks}</td><td class="num">${'⭐'.repeat(x.stars)}</td><td class="num">${Math.max(1, Math.round(x.seconds / 60))} min</td></tr>`).join('');
   return `<div class="kpis">
       <div class="kpi"><b>${p.stars}</b><span>Sterne</span></div>
       <div class="kpi"><b>${h.length}</b><span>Runden</span></div>
@@ -88,6 +92,7 @@ function overview(p) {
       <div class="swbox weak"><h4>🌱 Übungsbedarf</h4>${weak.length ? `<ul>${weak.map((r) => `<li>${esc(r.name)} <small>${pct(r.rate)}</small></li>`).join('')}</ul>` : '<p class="muted">Nichts Auffälliges.</p>'}</div>
     </div>
     ${worldBlocks}
+    ${speedBlock}
     <h3>Letzte Runden</h3>
     ${hist ? `<table class="ptable"><thead><tr><th>Datum</th><th>Welt</th><th>Richtig</th><th>Sterne</th><th>Dauer</th></tr></thead><tbody>${hist}</tbody></table>` : '<p class="muted">Noch keine Runde gespielt.</p>'}
     <p class="muted small">Punkte: 1,0 = richtig im ersten Versuch; 0,5 = mit Hilfe oder zweitem Versuch; 0 = Lösung wurde gezeigt. Auffrischen nach ${REVIEW_DAYS.join(', ')} Tagen.</p>`;
@@ -108,7 +113,7 @@ function settings(p) {
   }).join('')).join('');
   return `<div class="settings-grid">
     <section><h3>Lernwelten</h3>
-      ${WORLDS.map((w) => toggle(`world:${w.id}`, s.worlds[w.id] !== false, `${w.icon} ${w.name}`)).join('')}
+      ${[...WORLDS, SPEED].map((w) => toggle(`world:${w.id}`, s.worlds[w.id] !== false, `${w.icon} ${w.name}`)).join('')}
       ${toggle('unlockAll', s.unlockAll, '🔓 Alle Welten und Kompetenzen sofort öffnen')}
     </section>
     <section><h3>Lernen</h3>

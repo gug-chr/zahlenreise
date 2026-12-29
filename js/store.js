@@ -12,17 +12,19 @@ const DEFAULT_KIDS = [
 
 export function defaultSettings() {
   return {
-    worlds: { zahlen: true, plus: true, minus: true, raetsel: true, zwanzig: true },
+    worlds: { zahlen: true, plus: true, minus: true, raetsel: true, zwanzig: true, speed: true },
     unlockAll: false, pace: 'normal', sessionLength: 10, voice: true, autoHelp: true, sound: true,
   };
 }
+
+const newSpeed = () => ({ range: 10, records: {} });
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export function newProfile(name, avatar) {
   return {
     id: uid(), name: String(name).slice(0, 20), avatar, createdAt: Date.now(),
-    settings: defaultSettings(), skills: {}, stars: 0, stickers: [], history: [], recentKeys: [],
+    settings: defaultSettings(), skills: {}, stars: 0, stickers: [], history: [], recentKeys: [], speed: newSpeed(),
   };
 }
 
@@ -39,6 +41,7 @@ function migrate(d) {
     p.settings.worlds = { ...defaultSettings().worlds, ...(p.settings.worlds || {}) };
     p.skills = p.skills || {}; p.stars = p.stars || 0; p.stickers = p.stickers || [];
     p.history = p.history || []; p.recentKeys = p.recentKeys || [];
+    p.speed = { ...newSpeed(), ...(p.speed || {}) };
   });
   return d;
 }
@@ -74,7 +77,7 @@ export function removeProfile(id) {
 
 export function resetProfile(id) {
   const p = profile(id); if (!p) return;
-  Object.assign(p, { skills: {}, stars: 0, stickers: [], history: [], recentKeys: [] }); save();
+  Object.assign(p, { skills: {}, stars: 0, stickers: [], history: [], recentKeys: [], speed: newSpeed() }); save();
 }
 
 export function exportJson() {

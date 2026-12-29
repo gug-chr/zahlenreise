@@ -17,6 +17,8 @@ export const ICON = {
   again: ic('<path d="M4 12a8 8 0 0113.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 01-13.7 5.6L4 15"/><path d="M4 20v-5h5"/>'),
   home: ic('<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/>'),
   eye: ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+  bolt: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4.5 13.5h6L9.5 22l10-12.5h-6.5z" fill="#FFC531" stroke="#E8A200" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  trophy: ic('<path d="M7 4h10v6a5 5 0 01-10 0V4z"/><path d="M7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 15v4M8 20h8"/>'),
   eraser: ic('<path d="M4 15l9-9 7 7-6 6H8l-4-4z"/><path d="M10 20h10"/>'),
 };
 
@@ -64,11 +66,34 @@ export const LANDMARK = {
     <path d="M51 100 v-14 a9 9 0 0118 0 v14z" fill="#B5683F"/>
     <rect x="44" y="64" width="32" height="15" rx="4" fill="#FFFFFF"/>
     <text x="60" y="76" text-anchor="middle" font-family="Fredoka, ui-rounded, sans-serif" font-weight="700" font-size="13" fill="#E1577F">20</text>`),
+  speed: wrap(`
+    <ellipse cx="60" cy="104" rx="46" ry="9" fill="#9ED36A"/>
+    <g transform="rotate(28 60 60)">
+      <path d="M50 88 Q60 122 70 88Z" fill="#FFC531"/><path d="M54 88 Q60 108 66 88Z" fill="#FF7A3D"/>
+      <path d="M44 62 L28 84 L46 82Z" fill="#E5484D"/><path d="M76 62 L92 84 L74 82Z" fill="#E5484D"/>
+      <path d="M60 10 C80 28 82 62 74 88 H46 C38 62 40 28 60 10Z" fill="#fff" stroke="#D9D2EA" stroke-width="2"/>
+      <path d="M60 10 C69 18 74 28 76 38 H44 C46 28 51 18 60 10Z" fill="#E5484D"/>
+      <circle cx="60" cy="54" r="10" fill="#3478F6"/><circle cx="57" cy="51" r="3.5" fill="#BBD6FF"/>
+    </g>
+    <path d="M14 40h16M8 54h16M16 68h12" stroke="#FF7A3D" stroke-width="5" stroke-linecap="round"/>`),
+};
+
+// Bilder der Speedland-Formate (viewBox 0 0 160 120)
+const pic = (inner) => `<svg viewBox="0 0 160 120" aria-hidden="true">${inner}</svg>`;
+const watch = (inner) => pic(`<rect x="72" y="4" width="16" height="12" rx="3" fill="#6D5A8C"/><path d="M116 24l8 8" stroke="#6D5A8C" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="80" cy="66" r="50" fill="#FF7A3D"/><circle cx="80" cy="66" r="41" fill="#fff"/>${inner}`);
+const pt = (x, y, blue, r = 7) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${blue ? '#3478F6' : '#E5484D'}"/>`;
+const sign = (x, y) => `<path d="M${x - 10} ${y}h20M${x} ${y - 10}v20" stroke="#22A866" stroke-width="7" stroke-linecap="round"/>`;
+export const SPEED_ART = {
+  blitz: pic(`${[0, 1, 2, 3, 4].map((i) => pt(20 + i * 30, 88, i > 2, 12)).join('')}<path d="M88 4L52 50h22l-6 30 40-48H86z" fill="#FFC531" stroke="#E8A200" stroke-width="3" stroke-linejoin="round"/>`),
+  punkte: watch([0, 1, 2].map((i) => pt(60 + i * 20, 56)).join('') + [0, 1].map((i) => pt(70 + i * 20, 78, true)).join('')),
+  rechnen: watch('<text x="80" y="79" text-anchor="middle" font-family="Fredoka, ui-rounded, sans-serif" font-weight="700" font-size="36" fill="#2E2A47">3<tspan fill="#22A866">+</tspan>2</text>'),
+  mix: watch(`${pt(58, 58)}${pt(58, 76)}<path d="M80 40v52" stroke="#E3D8C8" stroke-width="3"/>${sign(101, 66)}`),
 };
 
 // ---------- Landschaft der Weltenkarte (viewBox 0 0 1000 700, etwa iPad-Querformat) ----------
 // Stationen in Prozent der Fläche (für die HTML-Knöpfe über der Landschaft)
-const PTS = { zahlen: [140, 410], plus: [330, 225], minus: [520, 410], raetsel: [705, 225], zwanzig: [865, 400] };
+const PTS = { speed: [330, 585], zahlen: [140, 410], plus: [330, 225], minus: [520, 410], raetsel: [705, 225], zwanzig: [865, 400] };
 export const STATIONS = Object.fromEntries(Object.entries(PTS).map(([k, [x, y]]) => [k, { x: x / 10, y: y / 7 }]));
 export const MAP_PATH = 'M140 410 C 210 330, 250 235, 330 225 S 450 380, 520 410 S 640 250, 705 225 S 815 350, 865 400';
 
