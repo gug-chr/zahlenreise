@@ -192,7 +192,7 @@ function finish(r) {
   run = null;
   store.save(); store.backup();
   const blitz = r.format === 'blitz';
-  const labels = ['Fertig gespielt', ...(res.careful ? ['Gut geschaut'] : []), ...(res.progress ? [res.isRecord ? 'Neuer Rekord' : 'Höchstes Tempo'] : [])];
+  const labels = ['Fertig gespielt', ...(res.careful ? ['Gut geschaut'] : []), ...(res.progress ? [res.isRecord ? 'Neuer Rekord' : 'Höchstes Tempo'] : res.perfect ? ['Alles richtig!'] : [])];
   const big = blitz ? (r.score ? tempoText(r.score) : '–') : r.correct;
   app.innerHTML = `<div class="screen finish speed-finish"><div class="rays" aria-hidden="true"></div>
     <span class="finish-me" style="--tint:${tint()}">${avatarHtml(kid.avatar)}</span>

@@ -10,14 +10,14 @@ import { SPEED } from './speed.js';
 import { showSpeedland, debugRun } from './speedland.js';
 import { renderParents, modal } from './parents.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
 let view = null;
 
 const PRAISE = ['Super!', 'Toll gemacht!', 'Genau!', 'Richtig!', 'Prima!', 'Klasse!', 'Stark!'];
-const speakable = (s) => String(s).replace(/−|-(?=\s)/g, ' minus ').replace(/\+/g, ' plus ').replace(/=/g, ' ist ').replace(/</g, ' kleiner als ').replace(/>/g, ' grösser als ');
+const speakable = (s) => String(s).replace(/−|-(?=\s)/g, ' minus ').replace(/×/g, ' mal ').replace(/(\d) : (\d)/g, '$1 geteilt durch $2').replace(/\+/g, ' plus ').replace(/=/g, ' ist ').replace(/</g, ' kleiner als ').replace(/>/g, ' grösser als ');
 const tint = (p) => AVATAR_TINT[p.avatar] || '#FFF0D9';
 
 function applySettings(p) {
@@ -92,7 +92,8 @@ function showHome(p) {
   store.get().lastProfileId = p.id; store.save();
   const worlds = WORLDS.filter((w) => p.settings.worlds[w.id] !== false);
   const open = worlds.filter((w) => worldUnlocked(p, w.id));
-  const here = open.length ? open[open.length - 1].id : 'zahlen';
+  const onPath = open.filter((w) => !w.aside); // das Entdeckerdorf liegt neben dem Rechenweg
+  const here = onPath.length ? onPath[onPath.length - 1].id : 'zahlen';
   const stations = worlds.map((w, i) => {
     const isOpen = worldUnlocked(p, w.id); const prog = worldProgress(p, w.id);
     const pos = STATIONS[w.id];
@@ -165,7 +166,8 @@ function startSession(worldId) {
   $('#hint', app).addEventListener('click', () => {
     if (!view || view.locked) return;
     session.useHint(); view.showHint(); buddy('think');
-    speech.speak('Schau, das hilft dir.');
+    const h = view.task.hint;
+    speech.speak(h && h.kind === 'text' ? h.text : 'Schau, das hilft dir.');
   });
   nextTask();
 }
@@ -239,7 +241,8 @@ function finishSession() {
   r.events.filter((e) => e.type === 'levelUp').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: neue Stufe`));
   r.events.filter((e) => e.type === 'mastered').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: geschafft!`));
   if (r.events.some((e) => e.type === 'reviewOk')) msgs.push('Gut wiederholt!');
-  const labels = ['Fertig gespielt', r.careful ? 'Sorgfältig' : '', r.progress ? 'Weitergekommen' : ''].filter(Boolean);
+  const labels = r.perfect ? ['Fertig gespielt', 'Sorgfältig', 'Alles richtig!']
+    : ['Fertig gespielt', r.careful ? 'Sorgfältig' : '', r.progress ? 'Weitergekommen' : ''].filter(Boolean);
   app.innerHTML = `<div class="screen finish">
     <div class="rays" aria-hidden="true"></div>
     <span class="finish-me" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}</span>
@@ -300,5 +303,6 @@ boot();
 // Nur für automatische Tests: ?debug=1 löst die aktuelle Aufgabe
 if (new URLSearchParams(location.search).has('debug')) {
   window.__speedRun = debugRun;
+  window.__show = (task) => { if (!session) startSession(null); view = new TaskView($('#stage', app), $('#side', app), task, { onSubmit, onHint: () => {} }); return view; };
   window.__solve = () => view && !view.locked && onSubmit(view.task.answer);
 }

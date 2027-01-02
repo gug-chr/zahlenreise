@@ -25,6 +25,19 @@ Auf der Profilseite die Kachel **«Eltern»** etwa eine Sekunde gedrückt halten
 Dort gibt es: Übersicht und Stärken pro Kind, Lernwelten ein/aus, Startpunkt (Anfang/Mitte 1. Klasse, 2. Klasse),
 Stufe pro Kompetenz, Tempo, Rundenlänge, Vorlesen, Profile verwalten und **Datensicherung** (bitte ab und zu speichern).
 
+## Lernwelten
+
+| Welt | Inhalt | Öffnet sich |
+| --- | --- | --- |
+| Zahlenland, Plus-Insel, Minus-Berg, Rätselwald, Zwanzigerstadt | Zahlenraum bis 20, Zahlenmauern, Lücken, drei Zahlen | nacheinander |
+| Hunderterland | Zehner und Einer im Hunderterfeld, Reihen, Zahlenstrahl, Plus, Minus, Ergänzen bis 100 | nach der halben Zwanzigerstadt |
+| Mal-Garten | Mal-Bilder, Mal-Reihen, Teilen | nach 30 % Hunderterland |
+| Entdeckerdorf | Muster, Formen, Längen, Geld, Uhr, Rechengeschichten | nach 35 % Zahlenland |
+
+Im Elternbereich lassen sich alle Welten sofort öffnen.
+
+Sterne: 1 für die fertige Runde, 1 für sorgfältiges Arbeiten, 1 für eine neue Stufe. Ist jede Aufgabe richtig, gibt es immer 3.
+
 ## Speedland
 
 Immer offen, zählt nicht zum Lernweg (Stufen der Kompetenzen bleiben unverändert). Zahlenraum bis 5, 10 oder 20, vier Formate:
@@ -43,6 +56,7 @@ Rekorde gelten pro Kind, Format und Zahlenraum. Abschaltbar im Elternbereich unt
 | `js/engine.js` | Adaptives Lernsystem (Stufen, Auffrischen, Rundenzusammenstellung, Sterne) |
 | `js/store.js` | Lokale Speicherung, Sicherung, Import/Export |
 | `js/tasks.js`, `js/ui.js` | Aufgabendarstellung, Zehnerpunkte, Zahlenstrahl, Zifferntastatur, Sprache, Töne |
+| `js/visuals.js` | Bilder in den Aufgaben: Formen, Uhr, Geld, Lineal, Gruppen |
 | `js/main.js`, `js/parents.js`, `js/avatars.js` | Bildschirme, Elternbereich, Profilbilder |
 | `js/speed.js`, `js/speedland.js` | Speedland: Regeln und Aufgaben, Bildschirme |
 | `tests/run-tests.mjs` | Prüft alle Aufgaben auf Korrektheit und simuliert das Lernsystem (`node tests/run-tests.mjs`) |

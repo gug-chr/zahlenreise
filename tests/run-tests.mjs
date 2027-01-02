@@ -1,8 +1,8 @@
 // Prüft alle Aufgaben-Generatoren und das Lernsystem. Start: node tests/run-tests.mjs
-import { SKILLS, validateTask } from '../js/curriculum.js';
-import { Session, recordResult, worldUnlocked, applyPreset, PRESETS } from '../js/engine.js';
+import { SKILLS, WORLDS, BONUS_STICKERS, validateTask } from '../js/curriculum.js';
+import { Session, recordResult, worldUnlocked, applyPreset, PRESETS, PACES, scoreFor, awardStars } from '../js/engine.js';
 import { RANGES, FORMATS, TEMPO_MS, speedTask, nextTempo, startTempo, finishSpeed, recordOf } from '../js/speed.js';
-import { newProfile } from '../js/store.js';
+import { newProfile, load } from '../js/store.js';
 
 let fails = 0;
 const check = (cond, msg) => { if (!cond) { fails += 1; console.error('FEHLER:', msg); } };
@@ -55,7 +55,7 @@ function simulate(ability, rounds = 40) {
     check(fin.stars >= 1 && fin.stars <= 3, 'Sterne 1..3');
   }
   const mastered = Object.values(kid.skills).filter((x) => x.mastered).length;
-  const worlds = ['zahlen', 'plus', 'minus', 'raetsel', 'zwanzig'].filter((w) => worldUnlocked(kid, w));
+  const worlds = WORLDS.map((w) => w.id).filter((w) => worldUnlocked(kid, w));
   return { tasks, mastered, worlds: worlds.join(','), stars: kid.stars, stickers: kid.stickers.length };
 }
 for (const a of [0.95, 0.8, 0.6, 0.4]) console.log(`Simulation Können ${a}:`, simulate(a));
@@ -71,7 +71,7 @@ for (const k of Object.keys(PRESETS)) {
   const pp = newProfile('P', 'esel'); applyPreset(pp, k);
   const s2 = new Session(pp, null); let t2;
   while ((t2 = s2.next())) { check(validateTask(t2).length === 0, `Preset ${k}`); s2.answer(t2.answer); }
-  console.log(`Startpunkt ${k}: offene Welten`, ['zahlen', 'plus', 'minus', 'raetsel', 'zwanzig'].filter((w) => worldUnlocked(pp, w)).join(','));
+  console.log(`Startpunkt ${k}: offene Welten`, WORLDS.map((w) => w.id).filter((w) => worldUnlocked(pp, w)).join(','));
 }
 
 // 6) Speedland: Aufgaben richtig und mit einer Taste beantwortbar, Tempo, Rekorde, Sterne
@@ -101,6 +101,47 @@ const s3 = finishSpeed(sp, { format: 'punkte', range: 10, correct: 5, tasks: 10,
 check(s3.stars === 1 && !s3.isRecord && recordOf(sp, 'punkte', 10) === 9, 'Speed kein Rekord');
 check(finishSpeed(sp, { format: 'mix', range: 5, correct: 0, tasks: 0, score: 0, seconds: 60 }).stars === 0 && sp.history.length === 2, 'Speed ohne Antwort zählt nicht');
 check(Object.keys(sp.skills).length === 0, 'Speed verändert Lernstand nicht');
+
+// 7) Alles richtig = immer 3 Sterne, auch wenn keine neue Stufe erreicht wird
+for (const pace of Object.keys(PACES)) {
+  const kid7 = newProfile('Stern', 'esel'); kid7.settings.pace = pace;
+  let ohneAufstieg = 0;
+  for (let r = 0; r < 60; r += 1) {
+    const s7 = new Session(kid7, null); let t7; let i = 0;
+    while ((t7 = s7.next())) { if (i % 4 === 0) s7.useHint(); s7.answer(t7.answer); i += 1; }
+    const f7 = s7.finish(); if (!f7.progress) ohneAufstieg += 1;
+    check(f7.stars === 3 && f7.perfect, `alles richtig, aber ${f7.stars} Sterne (${pace})`);
+  }
+  check(ohneAufstieg > 0, 'Sterne-Test deckt Runden ohne Aufstieg ab');
+}
+const s8 = new Session(newProfile('Fehler', 'esel'), 'zahlen'); let t8;
+while ((t8 = s8.next())) { let r8 = s8.answer('__falsch__'); if (!r8.final) r8 = s8.answer('__falsch__'); }
+check(s8.finish().stars === 1, 'alles falsch gibt 1 Stern');
+check(finishSpeed(sp, { format: 'punkte', range: 10, correct: 5, tasks: 5, score: 5, seconds: 60 }).stars === 3, 'Speed alles richtig ohne Rekord');
+
+// 8) Wer alles im ersten Versuch löst, kann jede Kompetenz bei jedem Tempo abschliessen
+for (const pace of Object.keys(PACES)) for (const sk of SKILLS) for (const ms of [5000, 60000]) {
+  const kid8 = newProfile('Max', 'maus'); kid8.settings.pace = pace;
+  for (let i = 0; i < 80 && !(kid8.skills[sk.id] || {}).mastered; i += 1) {
+    const q = sk.gen((kid8.skills[sk.id] || { level: 1 }).level);
+    recordResult(kid8, sk.id, scoreFor({ correct: true, attempts: 1, ms, isChoice: q.input === 'choice' && q.choices.length <= 2 }));
+  }
+  check(kid8.skills[sk.id].mastered, `${sk.id} ist bei Tempo ${pace} nie zu schaffen`);
+}
+
+// 9) Bestehende Lernstände: Fortschritt bleibt, neue Welten sind dabei, offene Welten bleiben offen
+globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] || null; }, setItem(k, v) { this.d[k] = v; } };
+const alt = newProfile('Alt', 'hase'); applyPreset(alt, 'mitte1'); alt.stars = 300; alt.stickers = ['🐞', ...BONUS_STICKERS.slice(0, 15)];
+['hundert', 'mal', 'alltag'].forEach((w) => delete alt.settings.worlds[w]); alt.settings.worlds.plus = false;
+localStorage.setItem('zahlenreise.v1', JSON.stringify({ schema: 1, profiles: [alt] }));
+const neu = load().profiles[0];
+check(JSON.stringify(neu.skills) === JSON.stringify(alt.skills) && neu.stars === 300 && neu.stickers.length === 16, 'Lernstand bleibt beim Update');
+check(neu.settings.worlds.plus === false && ['hundert', 'mal', 'alltag'].every((w) => neu.settings.worlds[w] === true), 'neue Welten sind eingeschaltet');
+check(awardStars(neu, 3).length === 5 && awardStars(neu, 3).length === 0, 'neue Sterne-Sticker werden nachgeholt, aber nur einmal');
+const stickers = [...SKILLS.map((x) => x.sticker), ...BONUS_STICKERS];
+check(new Set(stickers).size === stickers.length, 'jeder Sticker kommt nur einmal vor');
+const klasse2 = newProfile('K2', 'maus'); applyPreset(klasse2, 'klasse2'); check(worldUnlocked(klasse2, 'hundert'), '2. Klasse: Hunderterland offen');
+const mitte2 = newProfile('M2', 'maus'); applyPreset(mitte2, 'mitte2'); check(worldUnlocked(mitte2, 'mal'), 'Mitte 2. Klasse: Mal-Garten offen');
 
 console.log(fails ? `\n${fails} Fehler` : '\nAlle Tests bestanden.');
 process.exit(fails ? 1 : 0);
