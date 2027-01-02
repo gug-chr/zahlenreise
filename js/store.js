@@ -12,19 +12,36 @@ const DEFAULT_KIDS = [
 
 export function defaultSettings() {
   return {
-    worlds: { zahlen: true, plus: true, minus: true, raetsel: true, zwanzig: true, hundert: true, mal: true, alltag: true, speed: true },
+    worlds: { zahlen: true, plus: true, minus: true, raetsel: true, zwanzig: true, hundert: true, mal: true, alltag: true, uhr: true, speed: true },
     unlockAll: false, pace: 'normal', sessionLength: 10, voice: true, autoHelp: true, sound: true,
   };
 }
 
 const newSpeed = () => ({ range: 10, records: {} });
 
+// Uhrenland: schon gesehene Erklärfilme, schon einmal besucht
+const newClock = () => ({ seen: {}, visited: false });
+
+// Bis Version 1.4 war die Uhr ein einziges Thema im Entdeckerdorf (volle, halbe, Viertelstunden).
+// Gelerntes wird auf die neuen Stationen übertragen und am nächsten Tag kurz aufgefrischt.
+function moveOldClock(p) {
+  const old = p.skills.uhr; if (!old) return;
+  delete p.skills.uhr;
+  const ids = ['uhr_voll', 'uhr_halb', 'uhr_viertel'];
+  const done = old.mastered ? 3 : Math.max(0, (old.level || 1) - 1);
+  const blank = { recent: [], n: 0, score: 0, box: 0, due: 0, last: old.last || 0, reviewFails: 0 };
+  const know = (id) => { if (!p.skills[id]) p.skills[id] = { ...blank, level: 3, mastered: true, n: 1, score: 1, due: Date.now() + 86400000 }; };
+  if (done) { know('uhr_tag'); know('uhr_stunde'); }
+  ids.slice(0, done).forEach(know);
+  if (done < 3 && old.n && !p.skills[ids[done]]) p.skills[ids[done]] = { ...blank, level: 1, mastered: false, n: old.n, score: old.score || 0, recent: old.recent || [] };
+}
+
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export function newProfile(name, avatar) {
   return {
     id: uid(), name: String(name).slice(0, 20), avatar, createdAt: Date.now(),
-    settings: defaultSettings(), skills: {}, stars: 0, stickers: [], history: [], recentKeys: [], speed: newSpeed(),
+    settings: defaultSettings(), skills: {}, stars: 0, stickers: [], history: [], recentKeys: [], speed: newSpeed(), clock: newClock(),
   };
 }
 
@@ -42,6 +59,8 @@ function migrate(d) {
     p.skills = p.skills || {}; p.stars = p.stars || 0; p.stickers = p.stickers || [];
     p.history = p.history || []; p.recentKeys = p.recentKeys || [];
     p.speed = { ...newSpeed(), ...(p.speed || {}) };
+    p.clock = { ...newClock(), ...(p.clock || {}) };
+    moveOldClock(p);
   });
   return d;
 }
@@ -77,7 +96,7 @@ export function removeProfile(id) {
 
 export function resetProfile(id) {
   const p = profile(id); if (!p) return;
-  Object.assign(p, { skills: {}, stars: 0, stickers: [], history: [], recentKeys: [], speed: newSpeed() }); save();
+  Object.assign(p, { skills: {}, stars: 0, stickers: [], history: [], recentKeys: [], speed: newSpeed(), clock: newClock() }); save();
 }
 
 export function exportJson() {

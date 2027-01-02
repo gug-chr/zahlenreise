@@ -1,4 +1,5 @@
 // Illustrationen und Symbole (SVG). Keine Bilddateien nötig, alles offline.
+import { UHR_ART } from './uhr-art.js';
 
 // ---------- Symbole (Strich-Icons, Farbe = currentColor) ----------
 const ic = (d, extra = '') => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${d}</svg>`;
@@ -19,12 +20,16 @@ export const ICON = {
   eye: ic('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
   bolt: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 2L4.5 13.5h6L9.5 22l10-12.5h-6.5z" fill="#FFC531" stroke="#E8A200" stroke-width="1.4" stroke-linejoin="round"/></svg>',
   trophy: ic('<path d="M7 4h10v6a5 5 0 01-10 0V4z"/><path d="M7 6H4a3 3 0 003 4M17 6h3a3 3 0 01-3 4M12 15v4M8 20h8"/>'),
+  clock: ic('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
+  film: ic('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/>'),
+  hop: '<svg class="ic" viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14C5 3 17 1 21 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M15.5 11l6 2.5L23 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   eraser: ic('<path d="M4 15l9-9 7 7-6 6H8l-4-4z"/><path d="M10 20h10"/>'),
 };
 
 // ---------- Wahrzeichen der Lernwelten (viewBox 0 0 120 120) ----------
 const wrap = (inner) => `<svg viewBox="0 0 120 120" aria-hidden="true">${inner}</svg>`;
 export const LANDMARK = {
+  uhr: UHR_ART.voll,
   zahlen: wrap(`
     <ellipse cx="60" cy="100" rx="46" ry="11" fill="#9ED36A"/>
     <rect x="30" y="54" width="60" height="44" rx="4" fill="#FFE3B3"/>
@@ -115,9 +120,9 @@ export const SPEED_ART = {
 
 // ---------- Landschaft der Weltenkarte (viewBox 0 0 1000 700, etwa iPad-Querformat) ----------
 // Stationen in Prozent der Fläche (für die HTML-Knöpfe über der Landschaft)
-const PTS = { zahlen: [95, 275], plus: [290, 195], minus: [480, 275], raetsel: [680, 195], zwanzig: [890, 265], hundert: [775, 465], mal: [565, 540], alltag: [345, 485], speed: [130, 560] };
+const PTS = { zahlen: [95, 275], plus: [290, 195], minus: [480, 275], raetsel: [680, 195], zwanzig: [890, 265], hundert: [775, 465], mal: [590, 545], uhr: [422, 470], alltag: [255, 555], speed: [90, 480] };
 export const STATIONS = Object.fromEntries(Object.entries(PTS).map(([k, [x, y]]) => [k, { x: x / 10, y: y / 7 }]));
-export const MAP_PATH = 'M95 275 C 150 220, 220 190, 290 195 S 410 275, 480 275 S 600 190, 680 195 S 850 190, 890 265 S 850 440, 775 465 S 640 540, 565 540';
+export const MAP_PATH = 'M95 275 C 150 220, 220 190, 290 195 S 410 275, 480 275 S 600 190, 680 195 S 850 190, 890 265 S 850 440, 775 465 S 650 545, 590 545';
 
 export function mapSvg({ path = true } = {}) {
   return `<svg class="map-bg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

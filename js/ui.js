@@ -133,6 +133,25 @@ export const speech = {
       else speechSynthesis.speak(u);
     } catch (e) { /* ohne Sprache weiter */ }
   },
+  // Mehrere Sätze nacheinander. on(i) läuft, wenn Satz i beginnt (zum Hervorheben), on(-1) am Schluss
+  sequence(texts, on = () => {}) {
+    if (!this.enabled || !this.available) return;
+    this.speak(texts[0]);
+    const first = lastUtterance; if (!first) return;
+    const all = [first, ...texts.slice(1).map((text) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = first.lang; if (first.voice) u.voice = first.voice;
+      u.rate = first.rate; u.pitch = first.pitch; return u;
+    })];
+    all.forEach((u, i) => {
+      u.onstart = () => { if (this.onstate) this.onstate(true); if (lastUtterance === all[all.length - 1]) on(i); };
+      u.onend = () => { if (i === all.length - 1 && lastUtterance === u) { on(-1); if (this.onstate) this.onstate(false); } };
+      u.onerror = u.onend;
+    });
+    lastUtterance = all[all.length - 1];
+    // speak() startet den ersten Satz nach einem Abbruch leicht verzögert, der Rest muss danach kommen
+    setTimeout(() => { if (lastUtterance === all[all.length - 1]) all.slice(1).forEach((u) => speechSynthesis.speak(u)); }, 110);
+  },
   // Für den Elternbereich: einfachster möglicher Test, direkt im Fingertipp, mit Bericht
   test(report) {
     const info = [];
@@ -167,7 +186,7 @@ export const speech = {
     if (!voice) pickVoice();
     return voice ? `${voice.name} (${voice.lang})` : 'Standardstimme Deutsch';
   },
-  stop() { try { speechSynthesis.cancel(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
+  stop() { lastUtterance = null; try { speechSynthesis.cancel(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
 };
 
 // ---------- Töne (Web Audio, keine Dateien) ----------
@@ -190,6 +209,8 @@ export const sound = {
   right() { this.tone(660, 0, 0.18); this.tone(880, 0.1, 0.3); },
   soft() { this.tone(330, 0, 0.25, 'triangle', 0.12); },
   tap() { this.tone(520, 0, 0.06, 'sine', 0.06); },
+  tick(low) { this.tone(low ? 620 : 1150, 0, 0.035, 'square', 0.03); },
+  cuckoo(n = 1) { for (let i = 0; i < n; i += 1) { this.tone(784, i * 0.75, 0.28, 'triangle', 0.2); this.tone(622, i * 0.75 + 0.26, 0.38, 'triangle', 0.2); } },
   star(i = 0) { this.tone(784 + i * 196, 0, 0.35, 'triangle', 0.16); },
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.12, 0.35, 'triangle', 0.15)); },
 };

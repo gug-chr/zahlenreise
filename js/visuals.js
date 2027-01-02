@@ -1,4 +1,4 @@
-// Bilder in den Aufgaben: Formen, Muster, Uhr, Geld, Lineal, Gruppen. Alles SVG oder Emoji, offline.
+// Bilder in den Aufgaben: Formen, Muster, Geld, Lineal, Gruppen. Alles SVG oder Emoji, offline.
 import { esc } from './ui.js';
 
 const INK = '#2E2A47';
@@ -14,15 +14,6 @@ function shape({ shape: id, color, corners = false, large = false, turn = 0, siz
   const body = pts.length ? `<polygon points="${poly(pts)}" fill="${color}" stroke="${color}" stroke-width="6" stroke-linejoin="round"/>` : `<circle cx="50" cy="50" r="42" fill="${color}"/>`;
   const dots = corners ? pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="#fff" stroke="${INK}" stroke-width="4"/>`).join('') : '';
   return `<svg class="shape ${large ? 'large' : ''} ${dim ? 'dim' : ''}" viewBox="-6 -6 112 112" style="--turn:${turn}deg;--size:${size}" aria-hidden="true">${body}${dots}</svg>`;
-}
-
-function clock({ h, m }) {
-  const at = (deg, r) => [100 + r * Math.sin((deg * Math.PI) / 180), 100 - r * Math.cos((deg * Math.PI) / 180)];
-  const hand = (deg, len, w, color) => { const [x, y] = at(deg, len); return `<line x1="100" y1="100" x2="${x}" y2="${y}" stroke="${color}" stroke-width="${w}" stroke-linecap="round"/>`; };
-  let s = '<svg class="clock" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="95" fill="#fff" stroke="#C65FD0" stroke-width="9"/>';
-  for (let i = 0; i < 60; i += 1) { const [x1, y1] = at(i * 6, 88); const [x2, y2] = at(i * 6, i % 5 ? 84 : 80); s += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${INK}" stroke-width="${i % 5 ? 1.2 : 3}"/>`; }
-  for (let i = 1; i <= 12; i += 1) { const [x, y] = at(i * 30, 69); s += `<text x="${x}" y="${y + 7}" text-anchor="middle" class="clock-num">${i}</text>`; }
-  return `${s}${hand(m * 6, 57, 6, INK)}${hand((h % 12) * 30 + m / 2, 35, 9, '#E5484D')}<circle cx="100" cy="100" r="8" fill="${INK}"/></svg>`;
 }
 
 // Münzen 1, 2, 5 Franken, Noten ab 10 Franken (Farben wie in der Schweiz)
@@ -59,7 +50,6 @@ export function picHtml(p) {
       const cells = [...p.items.map((x) => shape(x)), '<span class="pattern-q">?</span>'];
       return `<div class="pic-pattern ${p.items.length > 8 ? 'long' : ''}">${cells.map((c, i) => (p.unit && i && i % p.unit === 0 ? '<i class="pattern-cut"></i>' : '') + c).join('')}</div>`;
     }
-    case 'clock': return clock(p);
     case 'money': return `<div class="pic-money">${p.money.map(money).join('')}</div>`;
     case 'shop': return `<div class="pic-shop"><span class="shop-item"><span class="emo">${p.icon}</span><span class="price">${p.price} Fr.</span></span><span class="shop-pay">${money(p.pay)}</span></div>`;
     case 'pencil': return pencil(p);

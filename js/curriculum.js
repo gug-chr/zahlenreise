@@ -2,6 +2,9 @@
 // Eine neue Kompetenz = ein neuer Eintrag in SKILLS mit einer gen()-Funktion.
 // Jede Aufgabe wird beim Erzeugen auf Eindeutigkeit geprüft (siehe validateTask).
 
+import { rnd, pick, shuffle, say } from './basics.js';
+import { CLOCK_SKILLS, validateClock } from './uhr-skills.js';
+
 export const WORLDS = [
   { id: 'zahlen', name: 'Zahlenland', icon: '🏡', color: '#ffb547',
     unlock: [] },
@@ -17,20 +20,17 @@ export const WORLDS = [
     unlock: [{ world: 'zwanzig', min: 0.5 }] },
   { id: 'mal', name: 'Mal-Garten', icon: '🌻', color: '#d98a1f',
     unlock: [{ world: 'hundert', min: 0.3 }] },
-  // Liegt neben dem Rechenweg und öffnet sich früh (Formen, Geld, Uhr, Geschichten)
+  // Liegt neben dem Rechenweg und öffnet sich früh (Formen, Geld, Geschichten)
   { id: 'alltag', name: 'Entdeckerdorf', icon: '🎪', color: '#c65fd0', aside: true,
     unlock: [{ world: 'zahlen', min: 0.35 }] },
+  // Eigenes Land mit eigener Karte (uhrenland.js), immer offen
+  { id: 'uhr', name: 'Uhrenland', icon: '🕰️', color: '#4B5BD6', aside: true, land: true,
+    unlock: [] },
 ];
 
 // ---------- Hilfsfunktionen ----------
-export const rnd = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+export { rnd, pick, say };
 const chance = (p) => Math.random() < p;
-const shuffle = (arr) => {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i -= 1) { const j = rnd(0, i); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-};
 
 // Formen für das Entdeckerdorf (Zeichnung: visuals.js)
 export const SHAPES = {
@@ -50,10 +50,6 @@ const dotsSub = (a, b, cap) => ({ cap, segments: [{ count: a, cls: 'five' }], cr
 const dotsCount = (n, cap) => ({ cap, segments: [{ count: n, cls: 'five' }] });
 const tens = (n) => Math.max(10, Math.ceil(n / 10) * 10);
 const capFor = tens; // so viele Zehnerreihen wie nötig, bis zum Hunderterfeld
-
-const NUM_WORDS = ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn',
-  'elf', 'zwölf', 'dreizehn', 'vierzehn', 'fünfzehn', 'sechzehn', 'siebzehn', 'achtzehn', 'neunzehn', 'zwanzig'];
-export const say = (n) => (n >= 0 && n <= 20 ? NUM_WORDS[n] : String(n));
 
 const OP = { '+': ['plus', '+'], '-': ['minus', '−'], '×': ['mal', '×'], ':': ['geteilt durch', ':'] };
 const calc = (a, op, b) => (op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b);
@@ -782,30 +778,6 @@ export const SKILLS = [
     },
   },
   {
-    id: 'uhr', world: 'alltag', name: 'Uhr', icon: '🕒', sticker: '🦅',
-    levels: ['Volle Stunden', 'Halbe Stunden', 'Viertelstunden'],
-    prereq: [{ skill: 'reihe10', min: 0.3 }],
-    gen(level) {
-      const h = rnd(1, 12); const next = (h % 12) + 1;
-      if (level === 1) {
-        return {
-          skill: this.id, level, type: 'picture', input: 'pad', key: `${this.id}:1:${h}`, pic: { kind: 'clock', h, m: 0 }, unit: 'Uhr', answer: h,
-          lines: ['Wie spät ist es?'], speak: 'Wie viel Uhr ist es?', hint: { kind: 'text', text: 'Der kurze rote Zeiger zeigt die Stunde.' }, explain: `Es ist ${h} Uhr`,
-        };
-      }
-      const m = level === 2 ? 30 : pick([15, 45]);
-      const opts = level === 2 ? [`halb ${next}`, `halb ${h}`, `${h} Uhr`] : [`Viertel nach ${h}`, `Viertel vor ${next}`, m === 15 ? `Viertel vor ${h}` : `Viertel nach ${next}`];
-      const answer = level === 2 ? opts[0] : m === 15 ? opts[0] : opts[1]; const ch = shuffle(opts);
-      const words = (t) => t.replace(/\d+/, (x) => say(Number(x)));
-      const hints = { 30: `Der kurze Zeiger steht mitten zwischen ${h} und ${next}.`, 15: `Seit ${h} Uhr ist eine Viertelstunde vorbei.`, 45: `Bis ${next} Uhr fehlt noch eine Viertelstunde.` };
-      return {
-        skill: this.id, level, type: 'choice', input: 'choice', key: `${this.id}:${level}:${h}:${m}`,
-        display: { kind: 'pic', pic: { kind: 'clock', h, m }, ask: 'Wie spät ist es?' }, speak: `Wie spät ist es? ${words(ch[0])}, ${words(ch[1])} oder ${words(ch[2])}?`,
-        choices: ch.map((t) => ({ label: t, value: t })), answer, hint: { kind: 'text', text: hints[m] }, explain: `Es ist ${answer}`,
-      };
-    },
-  },
-  {
     id: 'geschichten', world: 'alltag', name: 'Rechengeschichten', icon: '📖', sticker: '🐨',
     levels: ['Es kommen welche dazu', 'Es gehen welche weg', 'Mehr und weniger bis 20'],
     prereq: [{ skill: 'plus10', min: 0.4 }, { skill: 'minus5', min: 0.3 }],
@@ -839,6 +811,8 @@ export const SKILLS = [
       };
     },
   },
+  // ===== Uhrenland =====
+  ...CLOCK_SKILLS,
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
@@ -850,6 +824,7 @@ export const BONUS_STICKERS = ['🌈', '⭐', '🚂', '🎈', '🌻', '🍓', '�
 
 // Prüft, ob eine Aufgabe korrekt und eindeutig ist (wird auch von den Tests genutzt)
 export function validateTask(t) {
+  if (t.view === 'uhr') return validateClock(t);
   const errs = [];
   const isInt = (v) => Number.isInteger(v);
   if (t.input === 'pad' || t.input === 'build' || t.input === 'tap') {
@@ -899,7 +874,6 @@ export function validateTask(t) {
       shapes: () => pic.items.filter((x) => x.shape === t.target).length,
       groups: () => (t.type === 'choice' ? `${pic.groups}x${pic.each}` : pic.groups * pic.each),
       row: () => calc(...t.story),
-      clock: () => (pic.m === 0 ? pic.h : pic.m === 15 ? `Viertel nach ${pic.h}` : `${pic.m === 30 ? 'halb' : 'Viertel vor'} ${(pic.h % 12) + 1}`),
       pattern: () => { const x = pic.items[pic.items.length - t.unit]; return `${x.shape}-${x.color}`; },
     }[pic.kind]();
     if (want !== t.answer) errs.push(`Bild passt nicht: ${want} statt ${t.answer}`);

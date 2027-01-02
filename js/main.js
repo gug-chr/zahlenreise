@@ -9,8 +9,11 @@ import { ICON, LANDMARK, STATIONS, mapSvg, LOGO_DOTS, AVATAR_TINT } from './art.
 import { SPEED } from './speed.js';
 import { showSpeedland, debugRun } from './speedland.js';
 import { renderParents, modal } from './parents.js';
+import { showUhrenland } from './uhrenland.js';
+import { ClockTaskView, lessonFor, lessonKey, playLesson } from './uhr-tasks.js';
+import { UHR_ART } from './uhr-art.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
@@ -101,6 +104,7 @@ function showHome(p) {
       <span class="st-ring"><span class="st-disc">${LANDMARK[w.id]}</span></span>
       <span class="st-name">${w.name}</span>
       ${isOpen ? '' : `<span class="st-lock">${ICON.lock}</span>`}
+      ${w.land && !p.clock.visited ? '<span class="st-new">Neu</span>' : ''}
       ${w.id === here ? `<span class="st-me" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}</span>` : ''}
     </button>`;
   }).join('');
@@ -131,15 +135,21 @@ function showHome(p) {
     }
     sound.tap();
     if (b.dataset.w === 'speed') { showSpeedland(app, p, showHome); return; }
+    if (WORLD_BY_ID[b.dataset.w].land) { openLand(); return; }
     startSession(b.dataset.w);
   }));
   speech.speak(`Hallo ${p.name}!`);
 }
 
+// Uhrenland: eigene Karte, jede Station übt ein Thema
+function openLand() { showUhrenland(app, current, { onHome: showHome, onStart: (skillId) => startSession('uhr', skillId) }); }
+// Zurück auf die Karte, von der die Runde gestartet wurde
+function leaveSession() { if (session.worldId === 'uhr') openLand(); else showHome(current); }
+
 // ---------- Runde ----------
-function startSession(worldId) {
+function startSession(worldId, skillId = null) {
   sound.unlock();
-  session = new Session(current, worldId);
+  session = new Session(current, worldId, skillId); view = null;
   const n = session.length;
   const w = worldId ? WORLD_BY_ID[worldId] : null;
   app.innerHTML = `<div class="screen play" style="--wc:${w ? w.color : '#6C4CF1'}">
@@ -150,11 +160,11 @@ function startSession(worldId) {
         ${Array.from({ length: n }, (_, i) => `<span class="pd" data-i="${i}"></span>`).join('')}
         <span class="trail-me" id="trailMe" style="--tint:${tint(current)}">${avatarHtml(current.avatar)}</span>
       </div>
-      <div class="tools"><button class="icon-btn" id="hint" aria-label="Hilfe">${ICON.bulb}</button><button class="icon-btn say-btn" id="say" aria-label="Nochmal vorlesen">${ICON.speaker}</button></div>
+      <div class="tools"><button class="icon-btn" id="film" aria-label="Erklärung nochmals ansehen">${ICON.film}</button><button class="icon-btn" id="hint" aria-label="Hilfe">${ICON.bulb}</button><button class="icon-btn say-btn" id="say" aria-label="Nochmal vorlesen">${ICON.speaker}</button></div>
     </header>
     <main class="play-main">
       <section class="stage" id="stageWrap">
-        ${w ? `<span class="stage-mark" aria-hidden="true">${LANDMARK[w.id]}</span>` : ''}
+        ${w ? `<span class="stage-mark" aria-hidden="true">${skillId ? UHR_ART[SKILL_BY_ID[skillId].art] : LANDMARK[w.id]}</span>` : ''}
         <div class="stage-inner" id="stage"></div>
         <span class="buddy" id="buddy" style="--tint:${tint(current)}">${avatarHtml(current.avatar)}</span>
       </section>
@@ -162,10 +172,12 @@ function startSession(worldId) {
     </main>
     <div class="toast" id="toast"></div></div>`;
   $('#quit', app).addEventListener('click', confirmQuit);
-  $('#say', app).addEventListener('click', () => view && speech.speak(view.task.speak));
+  $('#say', app).addEventListener('click', () => view && sayTask());
+  $('#film', app).addEventListener('click', () => { if (view) { session.useHint(); playLesson(app, current, view.task.skill, view.task.level, sayTask); } });
   $('#hint', app).addEventListener('click', () => {
     if (!view || view.locked) return;
     session.useHint(); view.showHint(); buddy('think');
+    if (view instanceof ClockTaskView) return; // spricht selber
     const h = view.task.hint;
     speech.speak(h && h.kind === 'text' ? h.text : 'Schau, das hilft dir.');
   });
@@ -179,7 +191,7 @@ function buddy(mood) {
 
 function confirmQuit() {
   const m = modal(`<div class="quit"><h2>Aufhören?</h2><p class="muted">Dein Fortschritt ist gespeichert.</p><div class="row"><button class="pill big yes">Ja</button><button class="pill big primary no">Weiter rechnen</button></div></div>`);
-  $('.yes', m.el).addEventListener('click', () => { m.close(); store.save(); showHome(current); });
+  $('.yes', m.el).addEventListener('click', () => { m.close(); store.save(); leaveSession(); });
   $('.no', m.el).addEventListener('click', () => m.close());
 }
 
@@ -197,11 +209,26 @@ function nextTask() {
   const task = session.next();
   updateProgressDots();
   if (!task) { finishSession(); return; }
-  view = new TaskView($('#stage', app), $('#side', app), task, { onSubmit, onHint: () => session.useHint() });
-  $('#hint', app).style.visibility = hasHint(task) ? 'visible' : 'hidden';
+  openTask(task);
+  const clock = task.view === 'uhr';
+  $('#hint', app).style.visibility = clock || hasHint(task) ? 'visible' : 'hidden';
+  $('#film', app).style.display = clock ? '' : 'none';
   $('#buddy', app).classList.remove('happy', 'think', 'cheer');
-  speech.speak(task.speak); // direkt, damit es auf dem iPad im Fingertipp passiert
+  // Neue Stufe im Uhrenland: zuerst der Erklärfilm, dann die Aufgabe
+  const seen = current.clock.seen;
+  if (clock && !seen[lessonKey(task)] && lessonFor(task.skill, task.level)) {
+    playLesson(app, current, task.skill, task.level, () => { seen[lessonKey(task)] = true; store.save(); session.current.start = Date.now(); sayTask(); });
+    return;
+  }
+  sayTask(); // direkt, damit es auf dem iPad im Fingertipp passiert
 }
+
+function openTask(task) {
+  const View = task.view === 'uhr' ? ClockTaskView : TaskView;
+  const main = $('.play-main', app); main.classList.remove('wide'); main.classList.toggle('uhr-main', task.view === 'uhr');
+  view = new View($('#stage', app), $('#side', app), task, { onSubmit, onHint: () => session.useHint(), kid: current });
+}
+function sayTask() { if (view.say) view.say(); else speech.speak(view.task.speak); }
 
 function toast(text) {
   const t = $('#toast', app); if (!t) return;
@@ -226,7 +253,7 @@ function onSubmit(value) {
     setTimeout(nextTask, up ? 1800 : 1300);
   } else {
     sound.soft(); view.showSolution(); buddy('think');
-    speech.speak(`Schau, so geht es: ${speakable(view.task.explain || '')}`);
+    speech.speak(`Schau, so geht es: ${view.task.explainSay || speakable(view.task.explain || '')}`);
     updateProgressDots();
     $('#side', app).insertAdjacentHTML('beforeend', `<button class="next-btn" id="nextBtn">Weiter ${ICON.next}</button>`);
     $('#nextBtn', app).addEventListener('click', nextTask);
@@ -255,9 +282,9 @@ function finishSession() {
   setTimeout(() => confetti(r.stars * 25 + (r.newStickers.length ? 30 : 0)), 300 + r.stars * 450);
   if (r.newStickers.length) setTimeout(() => sound.fanfare(), 300 + r.stars * 450);
   speech.speak(`Geschafft! Du hast ${r.stars === 1 ? 'einen Stern' : `${r.stars} Sterne`} bekommen.`);
-  const wid = session.worldId;
-  $('#again', app).addEventListener('click', () => startSession(wid));
-  $('#home', app).addEventListener('click', () => showHome(p));
+  const wid = session.worldId; const sid = session.skillId;
+  $('#again', app).addEventListener('click', () => startSession(wid, sid));
+  $('#home', app).addEventListener('click', leaveSession);
 }
 
 // ---------- Album ----------
@@ -303,6 +330,8 @@ boot();
 // Nur für automatische Tests: ?debug=1 löst die aktuelle Aufgabe
 if (new URLSearchParams(location.search).has('debug')) {
   window.__speedRun = debugRun;
-  window.__show = (task) => { if (!session) startSession(null); view = new TaskView($('#stage', app), $('#side', app), task, { onSubmit, onHint: () => {} }); return view; };
+  window.__show = (task) => { if (!$('.play', app)) startSession(null); $$('.lesson', app).forEach((x) => x.remove()); openTask(task); return view; };
+  window.__task = () => (session && $('.play', app) ? session.current.task : null);
+  window.__gen = (id, level) => SKILL_BY_ID[id].gen(level);
   window.__solve = () => view && !view.locked && onSubmit(view.task.answer);
 }
