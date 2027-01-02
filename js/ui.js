@@ -99,6 +99,7 @@ export function wakeAudio() {
     const pr = silentEl.play(); if (pr && pr.catch) pr.catch(() => {});
   } catch (e) { /* egal */ }
 }
+let speakTimer = null; let cancelledAt = -1000;
 let lastUtterance = null; // Referenz halten, sonst bricht Safari manchmal ab
 export const speech = {
   enabled: true,
@@ -114,25 +115,35 @@ export const speech = {
       speechSynthesis.speak(u);
     } catch (e) { /* egal */ }
   },
-  speak(text) {
-    if (!this.enabled || !text || !this.available) return;
+  speak(text) { this.sequence([text]); },
+  // Ein oder mehrere Sätze nacheinander. on(i) läuft, wenn Satz i beginnt (zum Hervorheben), on(-1) am Schluss oder beim Abbruch
+  sequence(texts, on = null) {
+    if (!this.enabled || !texts[0] || !this.available) return;
     try {
       if (!voice) pickVoice();
-      const busy = speechSynthesis.speaking || speechSynthesis.pending;
-      if (busy) speechSynthesis.cancel();
+      if (speechSynthesis.speaking || speechSynthesis.pending) this.cancel(); else this.forget();
       if (speechSynthesis.paused) speechSynthesis.resume();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = (voice && voice.lang) || 'de-DE'; if (voice) u.voice = voice;
-      u.rate = 0.9; u.pitch = 1.05; u.volume = 1;
-      u.onstart = () => this.onstate && this.onstate(true);
-      u.onend = () => { if (lastUtterance === u && this.onstate) this.onstate(false); };
-      u.onerror = u.onend;
-      lastUtterance = u;
+      const all = texts.map((text) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = (voice && voice.lang) || 'de-DE'; if (voice) u.voice = voice;
+        u.rate = 0.9; u.pitch = 1.05; u.volume = 1;
+        return u;
+      });
+      const last = all[all.length - 1]; lastUtterance = last;
+      speech.queue = all; speech.cleanup = on ? () => on(-1) : null;
+      all.forEach((u, i) => {
+        u.onstart = () => { if (lastUtterance !== last) return; if (this.onstate) this.onstate(true); if (on) on(i); };
+        u.onend = () => { if (lastUtterance !== last || u !== last) return; this.forget(); if (this.onstate) this.onstate(false); };
+        u.onerror = u.onend;
+      });
+      const start = () => { speakTimer = null; all.forEach((u) => speechSynthesis.speak(u)); };
       // Safari verschluckt einen Satz, der direkt nach cancel() kommt
-      if (busy && speechUnlocked) setTimeout(() => speechSynthesis.speak(u), 90);
-      else speechSynthesis.speak(u);
+      const wait = 100 - (performance.now() - cancelledAt);
+      if (wait > 0 && speechUnlocked) speakTimer = setTimeout(start, wait); else start();
     } catch (e) { /* ohne Sprache weiter */ }
   },
+  forget() { clearTimeout(speakTimer); speakTimer = null; const c = this.cleanup; this.cleanup = null; if (c) c(); },
+  cancel() { this.forget(); lastUtterance = null; cancelledAt = performance.now(); speechSynthesis.cancel(); },
   // Für den Elternbereich: einfachster möglicher Test, direkt im Fingertipp, mit Bericht
   test(report) {
     const info = [];
@@ -167,7 +178,7 @@ export const speech = {
     if (!voice) pickVoice();
     return voice ? `${voice.name} (${voice.lang})` : 'Standardstimme Deutsch';
   },
-  stop() { try { speechSynthesis.cancel(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
+  stop() { try { if (this.available && (speakTimer || speechSynthesis.speaking || speechSynthesis.pending)) this.cancel(); else this.forget(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
 };
 
 // ---------- Töne (Web Audio, keine Dateien) ----------
@@ -190,6 +201,8 @@ export const sound = {
   right() { this.tone(660, 0, 0.18); this.tone(880, 0.1, 0.3); },
   soft() { this.tone(330, 0, 0.25, 'triangle', 0.12); },
   tap() { this.tone(520, 0, 0.06, 'sine', 0.06); },
+  tick(low) { this.tone(low ? 620 : 1150, 0, 0.035, 'square', 0.03); },
+  cuckoo(n = 1) { for (let i = 0; i < n; i += 1) { this.tone(784, i * 0.75, 0.28, 'triangle', 0.2); this.tone(622, i * 0.75 + 0.26, 0.38, 'triangle', 0.2); } },
   star(i = 0) { this.tone(784 + i * 196, 0, 0.35, 'triangle', 0.16); },
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.12, 0.35, 'triangle', 0.15)); },
 };

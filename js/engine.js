@@ -119,6 +119,7 @@ export function scoreFor({ correct, attempts, hint, autoHint, ms, isChoice }) {
 
 // Fehleranalyse für freundliche Rückmeldungen
 export function diagnose(task, ans) {
+  if (task.diagnose) return task.diagnose(ans);
   if (typeof task.answer !== 'number' || typeof ans !== 'number') return null;
   const m = task.meta;
   if (m && (m.op === '+' || m.op === '-') && m.gap === 'c') {
@@ -144,8 +145,9 @@ export function awardStars(p, stars) {
 
 // ---------- Runde ----------
 export class Session {
-  constructor(profile, worldId = null) {
+  constructor(profile, worldId = null, skillId = null) {
     this.profile = profile;
+    this.skillId = skillId; // nur dieses Thema üben (Stationen im Uhrenland)
     this.worldId = worldId;
     this.length = profile.settings.sessionLength || 10;
     this.index = 0;
@@ -160,8 +162,11 @@ export class Session {
   }
 
   pool() {
+    if (this.skillId) return [this.skillId];
     const ids = (this.worldId ? skillsOfWorld(this.worldId) : SKILLS).map((s) => s.id);
-    return ids.filter((id) => skillAvailable(this.profile, id));
+    // In den gemischten Aufgaben kommt die Uhr erst vor, wenn das Kind das Thema im Uhrenland begonnen hat
+    const begun = (id) => { const st = this.profile.skills[id]; return this.worldId || SKILL_BY_ID[id].world !== 'uhr' || (st && (st.n > 0 || st.mastered || st.level > 1)); };
+    return ids.filter((id) => begun(id) && skillAvailable(this.profile, id));
   }
 
   chooseSkill() {
@@ -198,10 +203,11 @@ export class Session {
     let level = st.mastered ? def.levels.length : st.level;
     if (easy) level = Math.max(1, level - 1);
     const recent = this.profile.recentKeys || [];
-    let t = null;
-    for (let i = 0; i < 25; i += 1) {
-      t = def.gen(level);
-      if (!recent.includes(t.key)) break;
+    // Neue Aufgabe suchen. Gibt es keine mehr, kommt die, die am längsten her ist
+    let t = null; let age = Infinity;
+    for (let i = 0; i < 25 && age >= 0; i += 1) {
+      const c = def.gen(level); const last = recent.lastIndexOf(c.key);
+      if (last < age) { t = c; age = last; }
     }
     t.review = st.mastered;
     return t;
@@ -312,13 +318,15 @@ export const PRESETS = {
     menge10: 'm', legen10: 'm', vergleich10: 'm', reihe10: 'm', strahl10: 'm', zerlegen10: 'm',
     plus5: 'm', plus10: 'm', plusluecke10: 'm', minus5: 'm', minus10: 'm', minusluecke10: 'm',
     raetsel: 2, zeichen: 1, menge20: 'm', reihe20: 'm', verdoppeln: 'm', plus20: 3, minus20: 2, luecke20: 1, kette20: 1,
-    muster: 2, formen: 2, laenge: 2, geld: 2, uhr: 1, geschichten: 2 } },
+    muster: 2, formen: 2, laenge: 2, geld: 2, geschichten: 2,
+    uhr_tag: 'm', uhr_stunde: 'm', uhr_voll: 'm', uhr_halb: 1 } },
   mitte2: { label: 'Mitte 2. Klasse', skills: {
     menge10: 'm', legen10: 'm', vergleich10: 'm', reihe10: 'm', strahl10: 'm', zerlegen10: 'm',
     plus5: 'm', plus10: 'm', plusluecke10: 'm', minus5: 'm', minus10: 'm', minusluecke10: 'm',
     raetsel: 'm', zeichen: 'm', mauer: 3, menge20: 'm', reihe20: 'm', verdoppeln: 'm', plus20: 'm', minus20: 'm', luecke20: 'm', kette20: 'm',
     zehner: 'm', reihe100: 2, vergleich100: 2, strahl100: 2, plus100: 3, minus100: 2, luecke100: 1, malbild: 1,
-    muster: 'm', formen: 'm', laenge: 'm', geld: 3, uhr: 2, geschichten: 3 } },
+    muster: 'm', formen: 'm', laenge: 'm', geld: 3, geschichten: 3,
+    uhr_tag: 'm', uhr_stunde: 'm', uhr_voll: 'm', uhr_halb: 'm', uhr_viertel: 1 } },
 };
 
 export function applyPreset(profile, key, now = Date.now()) {

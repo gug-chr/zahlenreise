@@ -3,6 +3,8 @@ import { SKILLS, WORLDS, BONUS_STICKERS, validateTask } from '../js/curriculum.j
 import { Session, recordResult, worldUnlocked, applyPreset, PRESETS, PACES, scoreFor, awardStars } from '../js/engine.js';
 import { RANGES, FORMATS, TEMPO_MS, speedTask, nextTempo, startTempo, finishSpeed, recordOf } from '../js/speed.js';
 import { newProfile, load } from '../js/store.js';
+import { CLOCK_SKILLS, LESSONS } from '../js/uhr-skills.js';
+import { timeSay, timeText, digitalText, digitalSay, noon } from '../js/zeit.js';
 
 let fails = 0;
 const check = (cond, msg) => { if (!cond) { fails += 1; console.error('FEHLER:', msg); } };
@@ -132,16 +134,33 @@ for (const pace of Object.keys(PACES)) for (const sk of SKILLS) for (const ms of
 // 9) Bestehende Lernstände: Fortschritt bleibt, neue Welten sind dabei, offene Welten bleiben offen
 globalThis.localStorage = { d: {}, getItem(k) { return this.d[k] || null; }, setItem(k, v) { this.d[k] = v; } };
 const alt = newProfile('Alt', 'hase'); applyPreset(alt, 'mitte1'); alt.stars = 300; alt.stickers = ['🐞', ...BONUS_STICKERS.slice(0, 15)];
-['hundert', 'mal', 'alltag'].forEach((w) => delete alt.settings.worlds[w]); alt.settings.worlds.plus = false;
+['hundert', 'mal', 'alltag', 'uhr'].forEach((w) => delete alt.settings.worlds[w]); alt.settings.worlds.plus = false;
 localStorage.setItem('zahlenreise.v1', JSON.stringify({ schema: 1, profiles: [alt] }));
 const neu = load().profiles[0];
 check(JSON.stringify(neu.skills) === JSON.stringify(alt.skills) && neu.stars === 300 && neu.stickers.length === 16, 'Lernstand bleibt beim Update');
-check(neu.settings.worlds.plus === false && ['hundert', 'mal', 'alltag'].every((w) => neu.settings.worlds[w] === true), 'neue Welten sind eingeschaltet');
+check(neu.settings.worlds.plus === false && ['hundert', 'mal', 'alltag', 'uhr'].every((w) => neu.settings.worlds[w] === true), 'neue Welten sind eingeschaltet');
 check(awardStars(neu, 3).length === 5 && awardStars(neu, 3).length === 0, 'neue Sterne-Sticker werden nachgeholt, aber nur einmal');
 const stickers = [...SKILLS.map((x) => x.sticker), ...BONUS_STICKERS];
 check(new Set(stickers).size === stickers.length, 'jeder Sticker kommt nur einmal vor');
 const klasse2 = newProfile('K2', 'maus'); applyPreset(klasse2, 'klasse2'); check(worldUnlocked(klasse2, 'hundert'), '2. Klasse: Hunderterland offen');
 const mitte2 = newProfile('M2', 'maus'); applyPreset(mitte2, 'mitte2'); check(worldUnlocked(mitte2, 'mal'), 'Mitte 2. Klasse: Mal-Garten offen');
+
+// 10) Uhrenland: Uhrzeiten in Worten, alter Uhr-Lernstand, gemischte Runden, jede Stufe mit Erklärfilm
+const worte = { 0: 'zwölf Uhr', 60: 'ein Uhr', 75: 'Viertel nach eins', 90: 'halb zwei', 105: 'Viertel vor zwei', 200: 'zwanzig nach drei', 205: 'fünf vor halb vier', 215: 'fünf nach halb vier', 220: 'zwanzig vor vier', 710: 'zehn vor zwölf', 750: 'halb eins' };
+Object.entries(worte).forEach(([t10, w]) => check(timeSay(Number(t10)) === w, `Uhrzeit ${t10}: ${timeSay(Number(t10))} statt ${w}`));
+check(timeText(210) === 'halb 4' && digitalText(930) === '15:30' && digitalSay(780) === 'dreizehn Uhr' && digitalText(noon(30)) === '12:30', 'Uhrzeit-Texte');
+for (const [level, mastered, want] of [[1, false, []], [2, false, ['uhr_voll']], [3, false, ['uhr_voll', 'uhr_halb']], [3, true, ['uhr_voll', 'uhr_halb', 'uhr_viertel']]]) {
+  const k10 = newProfile('Uhr', 'esel'); k10.stickers = ['🦅']; k10.skills = { uhr: { level, mastered, recent: [1], n: 9, score: 8, box: 0, due: 0, last: 5, reviewFails: 0 } }; delete k10.clock;
+  localStorage.setItem('zahlenreise.v1', JSON.stringify({ schema: 1, profiles: [k10] }));
+  const m10 = load().profiles[0]; const got = ['uhr_voll', 'uhr_halb', 'uhr_viertel'].filter((id) => (m10.skills[id] || {}).mastered);
+  check(JSON.stringify(got) === JSON.stringify(want) && !m10.skills.uhr && m10.stickers.includes('🦅') && m10.clock.seen, `alter Uhr-Stand ${level}/${mastered}: ${got}`);
+}
+CLOCK_SKILLS.forEach((c) => check(LESSONS[c.id].length === c.levels.length && c.levels.length === 3, `Erklärfilm fehlt: ${c.id}`));
+const k11 = newProfile('Mix', 'maus'); let uhrMix = 0;
+for (let r = 0; r < 30; r += 1) { const s11 = new Session(k11, null); let t11; while ((t11 = s11.next())) { if (t11.view === 'uhr') uhrMix += 1; s11.answer(t11.answer); } s11.finish(); }
+check(uhrMix === 0, 'Uhr kommt in gemischten Runden erst nach dem ersten Besuch');
+const s12 = new Session(k11, 'uhr', 'uhr_halb'); let t12; while ((t12 = s12.next())) { check(t12.skill === 'uhr_halb', 'Station übt nur ihr Thema'); s12.answer(t12.answer); }
+check(s12.finish().stars === 3 && k11.skills.uhr_halb.level > 1, 'Station gibt Sterne und steigt auf');
 
 console.log(fails ? `\n${fails} Fehler` : '\nAlle Tests bestanden.');
 process.exit(fails ? 1 : 0);
