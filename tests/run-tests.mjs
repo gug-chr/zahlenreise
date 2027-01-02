@@ -1,6 +1,6 @@
 // Prüft alle Aufgaben-Generatoren und das Lernsystem. Start: node tests/run-tests.mjs
 import { SKILLS, validateTask } from '../js/curriculum.js';
-import { Session, recordResult, worldUnlocked, applyPreset, PRESETS } from '../js/engine.js';
+import { Session, recordResult, worldUnlocked, applyPreset, PRESETS, PACES, scoreFor } from '../js/engine.js';
 import { RANGES, FORMATS, TEMPO_MS, speedTask, nextTempo, startTempo, finishSpeed, recordOf } from '../js/speed.js';
 import { newProfile } from '../js/store.js';
 
@@ -101,6 +101,33 @@ const s3 = finishSpeed(sp, { format: 'punkte', range: 10, correct: 5, tasks: 10,
 check(s3.stars === 1 && !s3.isRecord && recordOf(sp, 'punkte', 10) === 9, 'Speed kein Rekord');
 check(finishSpeed(sp, { format: 'mix', range: 5, correct: 0, tasks: 0, score: 0, seconds: 60 }).stars === 0 && sp.history.length === 2, 'Speed ohne Antwort zählt nicht');
 check(Object.keys(sp.skills).length === 0, 'Speed verändert Lernstand nicht');
+
+// 7) Alles richtig = immer 3 Sterne, auch wenn keine neue Stufe erreicht wird
+for (const pace of Object.keys(PACES)) {
+  const kid7 = newProfile('Stern', 'esel'); kid7.settings.pace = pace;
+  let ohneAufstieg = 0;
+  for (let r = 0; r < 60; r += 1) {
+    const s7 = new Session(kid7, null); let t7; let i = 0;
+    while ((t7 = s7.next())) { if (i % 4 === 0) s7.useHint(); s7.answer(t7.answer); i += 1; }
+    const f7 = s7.finish(); if (!f7.progress) ohneAufstieg += 1;
+    check(f7.stars === 3 && f7.perfect, `alles richtig, aber ${f7.stars} Sterne (${pace})`);
+  }
+  check(ohneAufstieg > 0, 'Sterne-Test deckt Runden ohne Aufstieg ab');
+}
+const s8 = new Session(newProfile('Fehler', 'esel'), 'zahlen'); let t8;
+while ((t8 = s8.next())) { let r8 = s8.answer('__falsch__'); if (!r8.final) r8 = s8.answer('__falsch__'); }
+check(s8.finish().stars === 1, 'alles falsch gibt 1 Stern');
+check(finishSpeed(sp, { format: 'punkte', range: 10, correct: 5, tasks: 5, score: 5, seconds: 60 }).stars === 3, 'Speed alles richtig ohne Rekord');
+
+// 8) Wer alles im ersten Versuch löst, kann jede Kompetenz bei jedem Tempo abschliessen
+for (const pace of Object.keys(PACES)) for (const sk of SKILLS) for (const ms of [5000, 60000]) {
+  const kid8 = newProfile('Max', 'maus'); kid8.settings.pace = pace;
+  for (let i = 0; i < 80 && !(kid8.skills[sk.id] || {}).mastered; i += 1) {
+    const q = sk.gen((kid8.skills[sk.id] || { level: 1 }).level);
+    recordResult(kid8, sk.id, scoreFor({ correct: true, attempts: 1, ms, isChoice: q.input === 'choice' && q.choices.length <= 2 }));
+  }
+  check(kid8.skills[sk.id].mastered, `${sk.id} ist bei Tempo ${pace} nie zu schaffen`);
+}
 
 console.log(fails ? `\n${fails} Fehler` : '\nAlle Tests bestanden.');
 process.exit(fails ? 1 : 0);

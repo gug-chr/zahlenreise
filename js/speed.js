@@ -58,7 +58,8 @@ export function finishSpeed(profile, { format, range, correct, tasks, score, sec
   const careful = correct > 0 && correct / tasks >= (format === 'blitz' ? 0.6 : 0.8);
   const progress = isRecord || (format === 'blitz' && score === TEMPO_MS.length);
   if (isRecord) profile.speed.records[recordKey(format, range)] = score;
-  const stars = correct > 0 ? 1 + (careful ? 1 : 0) + (progress ? 1 : 0) : 0;
+  const perfect = correct > 0 && correct === tasks; // alles richtig gibt immer 3 Sterne, auch ohne Rekord
+  const stars = perfect ? 3 : correct > 0 ? 1 + (careful ? 1 : 0) + (progress ? 1 : 0) : 0;
   const newStickers = awardStars(profile, stars);
   if (tasks > 0) {
     profile.history.unshift({
@@ -67,5 +68,5 @@ export function finishSpeed(profile, { format, range, correct, tasks, score, sec
     });
     if (profile.history.length > 300) profile.history.length = 300;
   }
-  return { stars, careful, progress, isRecord, before, record: Math.max(before, score), newStickers };
+  return { stars, perfect, careful, progress, isRecord, before, record: Math.max(before, score), newStickers };
 }

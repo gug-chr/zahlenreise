@@ -95,7 +95,7 @@ function overview(p) {
     ${speedBlock}
     <h3>Letzte Runden</h3>
     ${hist ? `<table class="ptable"><thead><tr><th>Datum</th><th>Welt</th><th>Richtig</th><th>Sterne</th><th>Dauer</th></tr></thead><tbody>${hist}</tbody></table>` : '<p class="muted">Noch keine Runde gespielt.</p>'}
-    <p class="muted small">Punkte: 1,0 = richtig im ersten Versuch; 0,5 = mit Hilfe oder zweitem Versuch; 0 = Lösung wurde gezeigt. Auffrischen nach ${REVIEW_DAYS.join(', ')} Tagen.</p>`;
+    <p class="muted small">Punkte: 1,0 = richtig im ersten Versuch; 0,9 = bei nur zwei Antworten zur Auswahl oder langem Überlegen; 0,7 = mit automatischer Hilfe; 0,5 = mit Hilfe oder zweitem Versuch; 0 = Lösung wurde gezeigt. Auffrischen nach ${REVIEW_DAYS.join(', ')} Tagen.</p>`;
 }
 
 function toggle(id, on, label) {

@@ -10,7 +10,7 @@ import { SPEED } from './speed.js';
 import { showSpeedland, debugRun } from './speedland.js';
 import { renderParents, modal } from './parents.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';
 const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
@@ -239,7 +239,8 @@ function finishSession() {
   r.events.filter((e) => e.type === 'levelUp').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: neue Stufe`));
   r.events.filter((e) => e.type === 'mastered').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: geschafft!`));
   if (r.events.some((e) => e.type === 'reviewOk')) msgs.push('Gut wiederholt!');
-  const labels = ['Fertig gespielt', r.careful ? 'Sorgfältig' : '', r.progress ? 'Weitergekommen' : ''].filter(Boolean);
+  const labels = r.perfect ? ['Fertig gespielt', 'Sorgfältig', 'Alles richtig!']
+    : ['Fertig gespielt', r.careful ? 'Sorgfältig' : '', r.progress ? 'Weitergekommen' : ''].filter(Boolean);
   app.innerHTML = `<div class="screen finish">
     <div class="rays" aria-hidden="true"></div>
     <span class="finish-me" style="--tint:${tint(p)}">${avatarHtml(p.avatar)}</span>

@@ -13,6 +13,8 @@ export const PACES = {
 const DOWN_N = 3; const DOWN_AVG = 0.4;
 
 const avg = (arr) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : 0);
+// Schwellen wie 0,9 dürfen nicht an Rundungsfehlern scheitern
+const reached = (value, goal) => value >= goal - 1e-9;
 const lastN = (arr, n) => arr.slice(Math.max(0, arr.length - n));
 
 export function newSkillState() {
@@ -93,11 +95,11 @@ export function recordResult(profile, id, score, now = Date.now()) {
     return events;
   }
   if (st.level < L) {
-    if (st.recent.length >= p.upMin && avg(lastN(st.recent, p.upMin)) >= p.upAvg) {
+    if (st.recent.length >= p.upMin && reached(avg(lastN(st.recent, p.upMin)), p.upAvg)) {
       st.level += 1; st.recent = [];
       events.push({ type: 'levelUp', skill: id, level: st.level });
     }
-  } else if (st.recent.length >= p.masterMin && avg(lastN(st.recent, p.masterMin)) >= p.masterAvg) {
+  } else if (st.recent.length >= p.masterMin && reached(avg(lastN(st.recent, p.masterMin)), p.masterAvg)) {
     st.mastered = true; st.box = 0; st.due = now + REVIEW_DAYS[0] * DAY; st.recent = [];
     events.push({ type: 'mastered', skill: id });
     if (!profile.stickers.includes(def.sticker)) profile.stickers.push(def.sticker);
@@ -105,13 +107,13 @@ export function recordResult(profile, id, score, now = Date.now()) {
   return events;
 }
 
-// Punkte für eine abgeschlossene Aufgabe
+// Punkte für eine abgeschlossene Aufgabe. Wer immer im ersten Versuch richtig liegt, muss jede Stufe
+// schaffen können: 0,9 darf darum nicht tiefer liegen als die höchste Schwelle in PACES.
 export function scoreFor({ correct, attempts, hint, autoHint, ms, isChoice }) {
   if (!correct) return 0;
   if (attempts > 1 || hint) return 0.5;
   if (autoHint) return 0.7;
-  if (isChoice) return 0.8;
-  if (ms > SLOW_MS) return 0.8;
+  if (isChoice || ms > SLOW_MS) return 0.9;
   return 1;
 }
 
@@ -236,7 +238,7 @@ export class Session {
       return { correct: false, final: false, message: diagnose(t, value) || 'Probier es nochmal!' };
     }
     const ms = Date.now() - c.start;
-    const score = scoreFor({ correct, attempts: c.attempts, hint: c.hint, autoHint: c.autoHint, ms, isChoice: t.input === 'choice' });
+    const score = scoreFor({ correct, attempts: c.attempts, hint: c.hint, autoHint: c.autoHint, ms, isChoice: t.input === 'choice' && t.choices.length <= 2 });
     if (correct && c.attempts > 1) this.selfCorrected += 1;
     const ev = recordResult(this.profile, t.skill, score);
     this.events.push(...ev);
@@ -264,8 +266,10 @@ export class Session {
     let stars = 1;
     const careful = a >= 0.6 || this.selfCorrected > 0;
     const progress = this.events.some((e) => ['levelUp', 'mastered', 'reviewOk'].includes(e.type));
+    const perfect = this.results.length > 0 && this.results.every((r) => r.correct);
     if (careful) stars += 1;
     if (progress) stars += 1;
+    if (perfect) stars = 3; // alles richtig gibt immer 3 Sterne, auch ohne neue Stufe
     const newStickers = this.events.filter((e) => e.type === 'mastered').map((e) => SKILL_BY_ID[e.skill].sticker);
     newStickers.push(...awardStars(p, stars));
     const perSkill = {};
@@ -280,7 +284,7 @@ export class Session {
       events: this.events.map((e) => `${e.type}:${e.skill}`),
     });
     if (p.history.length > 300) p.history.length = 300;
-    return { stars, careful, progress, newStickers, events: this.events, avg: a };
+    return { stars, perfect, careful, progress, newStickers, events: this.events, avg: a };
   }
 }
 
