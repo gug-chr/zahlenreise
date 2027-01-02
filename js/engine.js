@@ -125,16 +125,18 @@ export function diagnose(task, ans) {
     if (m.op === '+' && ans === Math.abs(m.a - m.b) && ans !== task.answer) return 'Schau auf das Rechenzeichen: Plus!';
     if (m.op === '-' && ans === m.a + m.b) return 'Schau auf das Rechenzeichen: Minus!';
   }
+  if (task.answer > 10 && task.answer < 100 && ans !== task.answer && ans === (task.answer % 10) * 10 + Math.floor(task.answer / 10)) return 'Schau genau: Was sind die Zehner, was die Einer?';
   if (Math.abs(ans - task.answer) === 1) return 'Fast! Zähl nochmal genau.';
   return null;
 }
 
 // Sterne gutschreiben, alle 15 Sterne gibt es einen Bonus-Sticker. Rückgabe: neue Sticker
 export function awardStars(p, stars) {
-  const before = Math.floor(p.stars / 15); p.stars += stars; const after = Math.floor(p.stars / 15);
+  p.stars += stars; const reachedCount = Math.min(Math.floor(p.stars / 15), BONUS_STICKERS.length);
   const fresh = [];
-  for (let i = before; i < after; i += 1) {
-    const s = BONUS_STICKERS[i % BONUS_STICKERS.length];
+  // Von vorn prüfen: So kommen neu erfundene Sticker auch zu Kindern, die schon viele Sterne haben
+  for (let i = 0; i < reachedCount; i += 1) {
+    const s = BONUS_STICKERS[i];
     if (!p.stickers.includes(s)) { p.stickers.push(s); fresh.push(s); }
   }
   return fresh;
@@ -309,7 +311,14 @@ export const PRESETS = {
   klasse2: { label: 'Anfang 2. Klasse', skills: {
     menge10: 'm', legen10: 'm', vergleich10: 'm', reihe10: 'm', strahl10: 'm', zerlegen10: 'm',
     plus5: 'm', plus10: 'm', plusluecke10: 'm', minus5: 'm', minus10: 'm', minusluecke10: 'm',
-    raetsel: 2, zeichen: 1, menge20: 'm', verdoppeln: 2, plus20: 2, minus20: 1 } },
+    raetsel: 2, zeichen: 1, menge20: 'm', reihe20: 'm', verdoppeln: 'm', plus20: 3, minus20: 2, luecke20: 1, kette20: 1,
+    muster: 2, formen: 2, laenge: 2, geld: 2, uhr: 1, geschichten: 2 } },
+  mitte2: { label: 'Mitte 2. Klasse', skills: {
+    menge10: 'm', legen10: 'm', vergleich10: 'm', reihe10: 'm', strahl10: 'm', zerlegen10: 'm',
+    plus5: 'm', plus10: 'm', plusluecke10: 'm', minus5: 'm', minus10: 'm', minusluecke10: 'm',
+    raetsel: 'm', zeichen: 'm', mauer: 3, menge20: 'm', reihe20: 'm', verdoppeln: 'm', plus20: 'm', minus20: 'm', luecke20: 'm', kette20: 'm',
+    zehner: 'm', reihe100: 2, vergleich100: 2, strahl100: 2, plus100: 3, minus100: 2, luecke100: 1, malbild: 1,
+    muster: 'm', formen: 'm', laenge: 'm', geld: 3, uhr: 2, geschichten: 3 } },
 };
 
 export function applyPreset(profile, key, now = Date.now()) {

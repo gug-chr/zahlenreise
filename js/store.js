@@ -12,7 +12,7 @@ const DEFAULT_KIDS = [
 
 export function defaultSettings() {
   return {
-    worlds: { zahlen: true, plus: true, minus: true, raetsel: true, zwanzig: true, speed: true },
+    worlds: { zahlen: true, plus: true, minus: true, raetsel: true, zwanzig: true, hundert: true, mal: true, alltag: true, speed: true },
     unlockAll: false, pace: 'normal', sessionLength: 10, voice: true, autoHelp: true, sound: true,
   };
 }

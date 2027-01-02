@@ -6,7 +6,7 @@ export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
 // ---------- Zehnerpunkte ----------
-// spec: { cap: 10|20, segments: [{count, cls}], crossLast: k }
+// spec: { cap: 10 bis 100 in Zehnerreihen, segments: [{count, cls}], crossLast: k }
 export function dotsHtml(spec, { interactive = false, filled = 0, small = false } = {}) {
   const cap = spec ? spec.cap : 10;
   const cls = new Array(cap).fill('empty');
@@ -26,20 +26,22 @@ export function dotsHtml(spec, { interactive = false, filled = 0, small = false 
       row += `<button class="dot ${cls[idx]} ${pos}" style="--i:${idx}" data-i="${idx}" ${interactive ? '' : 'tabindex="-1" disabled'} aria-label="Punkt ${idx + 1}"></button>`;
       if (c === 4) row += '<span class="dot-gap"></span>';
     }
-    rows.push(`<div class="dot-row">${row}</div>`);
+    // Volle Zehnerreihen bekommen im Hunderterfeld als Hilfe die Zahl 10, 20, 30 ...
+    const full = !cls.slice(r * 10, r * 10 + 10).includes('empty');
+    rows.push(`<div class="dot-row ${full ? 'full' : ''}" data-ten="${(r + 1) * 10}">${row}</div>`);
   }
-  return `<div class="dots ${small ? 'small' : ''} ${interactive ? 'interactive' : ''}">${rows.join('')}</div>`;
+  return `<div class="dots ${cap > 20 ? 'field' : ''} ${small ? 'small' : ''} ${interactive ? 'interactive' : ''}">${rows.join('')}</div>`;
 }
 
 // ---------- Zahlenstrahl (SVG) ----------
-export function numberLineHtml({ max = 10, labels = [0, 5, 10], arrow = null, marks = [], marker = null, solution = null }) {
+export function numberLineHtml({ min = 0, max = 10, step = 1, labels = [0, 5, 10], arrow = null, marks = [], marker = null, solution = null }) {
   const W = 1000; const x0 = 50; const x1 = 950; const y = 90;
-  const X = (v) => x0 + ((x1 - x0) * v) / max;
+  const X = (v) => x0 + ((x1 - x0) * (v - min)) / (max - min);
   let s = `<svg class="numberline" viewBox="0 0 ${W} 170" preserveAspectRatio="xMidYMid meet">`;
   s += `<line x1="${x0 - 20}" y1="${y}" x2="${x1 + 30}" y2="${y}" stroke="#4a4458" stroke-width="5" stroke-linecap="round"/>`;
   s += `<path d="M${x1 + 30} ${y - 12} L${x1 + 48} ${y} L${x1 + 30} ${y + 12}z" fill="#4a4458"/>`;
-  for (let v = 0; v <= max; v += 1) {
-    const big = v % 5 === 0;
+  for (let v = min; v <= max; v += step) {
+    const big = step === 5 ? v % 10 === 0 : v % (5 * step) === 0;
     s += `<line x1="${X(v)}" y1="${y - (big ? 26 : 16)}" x2="${X(v)}" y2="${y + (big ? 26 : 16)}" stroke="#4a4458" stroke-width="${big ? 5 : 3}" stroke-linecap="round"/>`;
   }
   marks.forEach((v) => { s += `<circle cx="${X(v)}" cy="${y}" r="13" fill="#ffb547" stroke="#fff" stroke-width="3"/>`; });
@@ -52,13 +54,13 @@ export function numberLineHtml({ max = 10, labels = [0, 5, 10], arrow = null, ma
 }
 
 // Tipp auf den Zahlenstrahl -> nächster Strich
-export function numberLineValueAt(svg, clientX, max = 10) {
+export function numberLineValueAt(svg, clientX, max = 10, step = 1) {
   const r = svg.getBoundingClientRect();
   // viewBox 1000 breit, preserveAspectRatio meet: echte Skalierung berechnen
   const scale = Math.min(r.width / 1000, r.height / 170);
   const offX = (r.width - 1000 * scale) / 2;
   const vx = (clientX - r.left - offX) / scale;
-  const v = Math.round(((vx - 50) / 900) * max);
+  const v = Math.round(((vx - 50) / 900) * (max / step)) * step;
   return Math.max(0, Math.min(max, v));
 }
 

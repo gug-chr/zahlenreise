@@ -66,6 +66,28 @@ export const LANDMARK = {
     <path d="M51 100 v-14 a9 9 0 0118 0 v14z" fill="#B5683F"/>
     <rect x="44" y="64" width="32" height="15" rx="4" fill="#FFFFFF"/>
     <text x="60" y="76" text-anchor="middle" font-family="Fredoka, ui-rounded, sans-serif" font-weight="700" font-size="13" fill="#E1577F">20</text>`),
+  hundert: wrap(`
+    <ellipse cx="60" cy="104" rx="48" ry="9" fill="#9ED36A"/>
+    <path d="M60 52 L38 102 M60 52 L82 102" stroke="#6D5A8C" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="60" cy="50" r="36" fill="none" stroke="#2BB3B1" stroke-width="6"/>
+    <path d="M60 14V86M24 50H96M34.5 24.5L85.5 75.5M85.5 24.5L34.5 75.5" stroke="#9ADAD8" stroke-width="3.5"/>
+    ${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return `<circle cx="${(60 + 36 * Math.cos(a)).toFixed(1)}" cy="${(50 + 36 * Math.sin(a)).toFixed(1)}" r="8" fill="${i % 2 ? '#3478F6' : '#E5484D'}"/>`; }).join('')}
+    <circle cx="60" cy="50" r="17" fill="#fff" stroke="#2BB3B1" stroke-width="4"/>
+    <text x="60" y="56" text-anchor="middle" font-family="Fredoka, ui-rounded, sans-serif" font-weight="700" font-size="16" fill="#1B8482">100</text>`),
+  mal: wrap(`
+    <ellipse cx="60" cy="102" rx="50" ry="10" fill="#9ED36A"/>
+    <path d="M60 100V52M30 100V68M90 100V68" stroke="#2FA65C" stroke-width="6" stroke-linecap="round"/>
+    <path d="M60 84 C48 84 44 76 44 70 C54 70 60 76 60 84Z M60 78 C72 78 76 70 76 64 C66 64 60 70 60 78Z" fill="#3DBB6E"/>
+    ${[[30, 58, 0.62], [90, 58, 0.62], [60, 38, 1]].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})">${[0, 1, 2, 3, 4, 5, 6, 7].map((i) => `<ellipse cx="0" cy="-20" rx="7.5" ry="12" fill="#FFC531" transform="rotate(${i * 45})"/>`).join('')}<circle r="14" fill="#8A5A3B"/></g>`).join('')}
+    <path d="M55 33l10 10M65 33l-10 10" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`),
+  alltag: wrap(`
+    <ellipse cx="60" cy="102" rx="50" ry="9" fill="#9ED36A"/>
+    <rect x="22" y="56" width="76" height="44" rx="3" fill="#FFF1D6"/>
+    <path d="M16 36H104L98 58H22Z" fill="#C65FD0"/><path d="M33.6 36H51.2L48 58H37.2ZM68.8 36H86.4L82.8 58H72Z" fill="#fff"/>
+    <circle cx="60" cy="22" r="15" fill="#fff" stroke="#6D5A8C" stroke-width="4"/><path d="M60 13v9h6" stroke="#E5484D" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="22" y="76" width="76" height="24" rx="3" fill="#E7B36B"/>
+    <circle cx="38" cy="70" r="8" fill="#E5484D"/><path d="M60 61l9 15H51z" fill="#3478F6"/><rect x="75" y="62" width="14" height="14" rx="1.5" fill="#22A866"/>
+    <circle cx="60" cy="88" r="7" fill="#FFC531" stroke="#E8A200" stroke-width="2"/>`),
   speed: wrap(`
     <ellipse cx="60" cy="104" rx="46" ry="9" fill="#9ED36A"/>
     <g transform="rotate(28 60 60)">
@@ -93,9 +115,9 @@ export const SPEED_ART = {
 
 // ---------- Landschaft der Weltenkarte (viewBox 0 0 1000 700, etwa iPad-Querformat) ----------
 // Stationen in Prozent der Fläche (für die HTML-Knöpfe über der Landschaft)
-const PTS = { speed: [330, 585], zahlen: [140, 410], plus: [330, 225], minus: [520, 410], raetsel: [705, 225], zwanzig: [865, 400] };
+const PTS = { zahlen: [95, 275], plus: [290, 195], minus: [480, 275], raetsel: [680, 195], zwanzig: [890, 265], hundert: [775, 465], mal: [565, 540], alltag: [345, 485], speed: [130, 560] };
 export const STATIONS = Object.fromEntries(Object.entries(PTS).map(([k, [x, y]]) => [k, { x: x / 10, y: y / 7 }]));
-export const MAP_PATH = 'M140 410 C 210 330, 250 235, 330 225 S 450 380, 520 410 S 640 250, 705 225 S 815 350, 865 400';
+export const MAP_PATH = 'M95 275 C 150 220, 220 190, 290 195 S 410 275, 480 275 S 600 190, 680 195 S 850 190, 890 265 S 850 440, 775 465 S 640 540, 565 540';
 
 export function mapSvg({ path = true } = {}) {
   return `<svg class="map-bg" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

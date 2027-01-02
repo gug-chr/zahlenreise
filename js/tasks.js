@@ -1,6 +1,7 @@
 // Darstellung und Eingabe der Aufgabentypen.
 import { dotsHtml, numberLineHtml, numberLineValueAt, padHtml, esc, $, $$, sound } from './ui.js';
 import { ICON } from './art.js';
+import { picHtml, arrayHtml, choiceHtml } from './visuals.js';
 
 const sym = (v) => (v === '-' ? '−' : v);
 const blank = (i = 0) => `<span class="blank" data-b="${i}"></span>`;
@@ -9,18 +10,26 @@ const tok = (v) => (v === null ? blank() : `<span class="tok ${typeof v === 'num
 function hintHtml(task) {
   const h = task.hint;
   if (!h) {
+    if (task.type === 'count' && task.dots.cap > 20) return ''; // Hilfe erscheint direkt im Hunderterfeld
     if (task.type === 'count') return dotsHtml(task.dots, {}).replace('class="dots', 'class="dots numbered');
     if (task.type === 'build') return ''; // Hilfe erscheint direkt in den Punkten (Ziel gestrichelt)
     return '';
   }
   if (h.cap) return dotsHtml(h, { small: true });
-  if (h.kind === 'line') return numberLineHtml({ max: h.max, labels: Array.from({ length: h.max + 1 }, (_, i) => i), marks: h.mark });
+  if (h.kind === 'line') {
+    const min = h.min || 0; const step = h.step || 1;
+    const labels = Array.from({ length: (h.max - min) / step + 1 }, (_, i) => min + i * step).filter((v) => v !== h.hide);
+    return numberLineHtml({ min, max: h.max, step, labels, marks: h.mark });
+  }
+  if (h.kind === 'array') return arrayHtml(h);
+  if (h.kind === 'pic') return picHtml(h.pic);
+  if (h.kind === 'text') return `<p class="help-text">${esc(h.text)}</p>`;
   if (h.kind === 'twoDotsHint') return `<div class="two-dots small">${dotsHtml({ cap: 10, segments: [{ count: h.a, cls: 'five' }] }, { small: true })}${dotsHtml({ cap: 10, segments: [{ count: h.b, cls: 'five' }] }, { small: true })}</div>`;
   return '';
 }
 
 export function hasHint(task) {
-  if (task.type === 'count') return !task.flash || true;
+  if (task.type === 'count') return true;
   if (task.type === 'numberline') return true;
   return !!task.hint || task.type === 'build';
 }
@@ -69,9 +78,20 @@ export class TaskView {
         main = `<div class="ask">Gleich viel auf beiden Seiten</div><div class="balance"><div class="pan">${t.left.map(tok).join('')}</div><div class="eq-sign">=</div><div class="pan">${t.right.map(tok).join('')}</div></div>
           <div class="balance-beam"></div>`;
         break;
+      case 'chain':
+        main = `<div class="equation long">${t.tokens.map(tok).join('')}</div>`;
+        break;
+      case 'wall':
+        main = `<div class="ask">Zahlenmauer</div><div class="wall rows${t.rows.length}">${t.rows.map((r) => `<div class="wall-row">${r.map((v) => `<div class="brick ${v === '' ? 'empty' : ''}">${v === null ? blank() : `<span class="tok num">${v}</span>`}</div>`).join('')}</div>`).join('')}</div>`;
+        break;
+      case 'picture':
+        main = `<div class="ask">${t.lines.map(esc).join('<br>')}</div><div class="pic">${picHtml(t.pic)}</div>
+          <div class="answer-line">${blank()}${t.unit ? `<span class="unit">${esc(t.unit)}</span>` : ''}</div>`;
+        break;
       case 'choice': {
         const d = t.display;
         if (d.kind === 'twoDots') main = `<div class="ask">Wo sind mehr Punkte?</div><div class="two-dots"><div class="dots-label">Oben</div>${dotsHtml({ cap: 10, segments: [{ count: d.a, cls: 'five' }] })}<div class="dots-label">Unten</div>${dotsHtml({ cap: 10, segments: [{ count: d.b, cls: 'five' }] })}</div>`;
+        else if (d.kind === 'pic') main = `<div class="ask">${esc(d.ask)}</div><div class="pic">${picHtml(d.pic)}</div>`;
         else if (d.kind === 'text') main = `<div class="title-big">${esc(d.text)}</div>`;
         else main = `<div class="ask">${d.tokens.length === 3 ? 'Kleiner, gleich oder grösser?' : 'Plus oder Minus?'}</div><div class="equation">${d.tokens.map(tok).join('')}</div>`;
         break;
@@ -80,20 +100,19 @@ export class TaskView {
     }
     this.stage.classList.remove('tapped');
     this.stage.innerHTML = `<div class="task task-${t.type}">${main}</div>
-      <div class="help ${t.showHelp ? 'on' : ''}">${t.showHelp ? hintHtml(t) : ''}</div>
+      <div class="help"></div>
       <div class="feedback" aria-live="polite"></div>`;
 
     // Seitenbereich
     if (t.input === 'pad') this.side.innerHTML = padHtml();
     else if (t.input === 'choice') {
-      this.side.innerHTML = `<div class="choices n${t.choices.length}">${t.choices.map((c, i) => `<button class="choice ${c.big ? 'big' : ''}" data-c="${i}">${esc(c.label)}</button>`).join('')}</div>`;
+      this.side.innerHTML = `<div class="choices n${t.choices.length}">${t.choices.map((c, i) => `<button class="choice ${c.big ? 'big' : ''}" data-c="${i}" aria-label="${esc(c.label)}">${choiceHtml(c)}</button>`).join('')}</div>`;
     } else {
       this.side.innerHTML = `<div class="side-actions">${t.input === 'build' ? `<button class="reset-btn reset" aria-label="Alle Punkte wegnehmen">${ICON.eraser} Leeren</button>` : ''}<button class="key key-ok big-ok" data-k="ok" aria-label="Fertig">${ICON.check}</button></div>`;
     }
     this.bind();
     if (t.flash) this.flash();
-    if (t.type === 'numberline' && t.showHelp) this.applyLineHint();
-    if (t.type === 'build' && t.showHelp) { this.goalHint = true; this.updateBuild(); }
+    if (t.showHelp && hasHint(t)) this.showHint(false);
   }
 
   bind() {
@@ -119,7 +138,7 @@ export class TaskView {
       const svg = $('.numberline', this.stage);
       svg.addEventListener('click', (e) => {
         if (this.locked) return;
-        this.tapValue = numberLineValueAt(svg, e.clientX, t.line.max); sound.tap();
+        this.tapValue = numberLineValueAt(svg, e.clientX, t.line.max, t.line.step); sound.tap();
         this.redrawLine({ marker: this.tapValue });
       });
     }
@@ -149,7 +168,7 @@ export class TaskView {
       const svg = $('.numberline', this.stage);
       svg.addEventListener('click', (e) => {
         if (this.locked) return;
-        this.tapValue = numberLineValueAt(svg, e.clientX, t.line.max); sound.tap();
+        this.tapValue = numberLineValueAt(svg, e.clientX, t.line.max, t.line.step); sound.tap();
         this.redrawLine({ marker: this.tapValue });
       });
     }
@@ -157,22 +176,37 @@ export class TaskView {
 
   applyLineHint() {
     const t = this.task;
-    if (t.hint && t.hint.kind === 'lineLabels') this.lineLabels = Array.from({ length: t.line.max + 1 }, (_, i) => i).filter((v) => v !== t.line.arrow);
-    else this.lineLabels = [0, 5, 10];
+    const gap = t.line.max > 20 ? 10 : 1;
+    if (t.hint && t.hint.kind === 'lineLabels') this.lineLabels = Array.from({ length: t.line.max / gap + 1 }, (_, i) => i * gap).filter((v) => v !== t.line.arrow);
+    else this.lineLabels = (t.hint && t.hint.labels) || [0, 5, 10];
     this.redrawLine(this.tapValue !== null ? { marker: this.tapValue } : {});
   }
 
-  showHint() {
+  // Hilfe-Kasten füllen. Ohne Inhalt bleibt er zu
+  openHelp() {
+    const field = $('.count-dots .field', this.stage); if (field) field.classList.add('tens-on');
+    const html = hintHtml(this.task); if (!html) return;
+    const h = $('.help', this.stage); h.innerHTML = html; h.classList.add('on');
+  }
+
+  showHint(again = true) {
     const t = this.task;
     if (t.type === 'numberline') { this.applyLineHint(); return; }
     if (t.type === 'build') { this.goalHint = true; this.updateBuild(); return; }
-    if (t.flash) { this.flash(); }
-    const h = $('.help', this.stage);
-    h.innerHTML = hintHtml(t); h.classList.add('on');
+    if (t.flash && again) this.flash();
+    this.openHelp();
+  }
+
+  // Falsche Zahl wegräumen. Wer schnell weitertippt, verliert so keine Ziffer
+  clearRetry() {
+    if (!this.retryTimer) return;
+    clearTimeout(this.retryTimer); this.retryTimer = null;
+    this.value = ''; this.updateBlank();
   }
 
   key(k) {
     if (this.locked) return;
+    this.clearRetry();
     const t = this.task;
     if (k === 'ok') {
       if (t.input === 'build') { this.onSubmit(this.filled); return; }
@@ -182,7 +216,7 @@ export class TaskView {
     }
     sound.tap();
     if (k === 'del') this.value = this.value.slice(0, -1);
-    else if (this.value.length < 2) this.value = this.value === '0' ? k : this.value + k;
+    else if (this.value.length < (t.max === 100 ? 3 : 2)) this.value = this.value === '0' ? k : this.value + k;
     this.updateBlank();
   }
 
@@ -199,7 +233,7 @@ export class TaskView {
     if (kind === 'retry') {
       this.updateBlank('wrong');
       if (this.lastChoiceBtn) this.lastChoiceBtn.classList.add('wrong-choice');
-      setTimeout(() => { this.value = ''; this.updateBlank(); }, 900);
+      this.retryTimer = setTimeout(() => this.clearRetry(), 900);
     }
     if (kind === 'right') {
       this.locked = true;
@@ -219,8 +253,7 @@ export class TaskView {
     if (t.input === 'build') { this.filled = t.answer; this.goalHint = false; this.updateBuild(); }
     if (t.input === 'tap') this.redrawLine({ solution: t.answer, marker: this.tapValue });
     if (t.flash) { const d = $('.count-dots', this.stage); if (d) d.classList.remove('hidden'); }
-    const h = $('.help', this.stage);
-    if (!h.classList.contains('on')) { h.innerHTML = hintHtml(t); h.classList.add('on'); }
+    if (t.type !== 'numberline') this.openHelp();
     const f = $('.feedback', this.stage);
     f.className = 'feedback solution'; f.textContent = t.explain || '';
   }
