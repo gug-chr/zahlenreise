@@ -165,7 +165,7 @@ export class Session {
     if (this.skillId) return [this.skillId];
     const ids = (this.worldId ? skillsOfWorld(this.worldId) : SKILLS).map((s) => s.id);
     // In den gemischten Aufgaben kommt die Uhr erst vor, wenn das Kind das Thema im Uhrenland begonnen hat
-    const begun = (id) => this.worldId || SKILL_BY_ID[id].world !== 'uhr' || (this.profile.skills[id] || {}).n > 0;
+    const begun = (id) => { const st = this.profile.skills[id]; return this.worldId || SKILL_BY_ID[id].world !== 'uhr' || (st && (st.n > 0 || st.mastered || st.level > 1)); };
     return ids.filter((id) => begun(id) && skillAvailable(this.profile, id));
   }
 

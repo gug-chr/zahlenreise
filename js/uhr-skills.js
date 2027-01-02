@@ -27,12 +27,13 @@ function clockHelp(answer, only) {
 // Was die Hilfe (Glühbirne) auf der Uhr sichtbar macht
 function clockHint(t, only) {
   const m = minOf(t); const h = hourOf(t); const n = hourOf(t + H);
-  const o = only === 'h' ? { zones: true, zone: true, way: m > 0 } : { zones: true, zone: true, pie: m > 0 && m !== 45, before: m === 45, way: m === 30, ring: m % 15 !== 0 };
-  const text = m === 0 ? `Die Schnecke zeigt genau auf die ${say(h)}.`
+  const o = m === 0 ? { mark: h } : only === 'h' ? { zones: true, zone: true, way: true } : { zones: true, zone: true, pie: m < 40, before: m >= 40, way: m === 30, ring: m % 15 !== 0 };
+  const text = m === 0 ? `Die Schnecke zeigt genau auf die ${say(h)}.${only === 'h' ? '' : ' Die Maus ist ganz oben.'}`
     : m === 30 ? `Die Schnecke ist auf dem halben Weg von der ${say(h)} zur ${say(n)}.`
       : m === 15 ? `Bei der ${say(h)} ist die Schnecke gerade vorbei. Die Maus ist ein Viertel gerannt.`
         : m === 45 ? `Bis zur ${say(n)} fehlt der Maus noch ein Viertel.`
-          : 'Die Maus macht Fünfersprünge. Zähle am blauen Ring mit.';
+          : m >= 40 ? `Bis ${n === 1 ? 'ein' : say(n)} Uhr fehlen noch ${say(60 - m)} Minuten.`
+            : m === 25 || m === 35 ? `Die Maus ist fünf Minuten ${m === 25 ? 'vor' : 'nach'} der Sechs. Unten ist halb.` : `Die Maus ist seit ${h === 1 ? 'ein' : say(h)} Uhr ${say(m)} Minuten gerannt.`;
   return { opts: o, text };
 }
 const base = (skill, level, kind, t, extra = {}) => ({
@@ -74,7 +75,7 @@ const roll = (...fns) => pick(fns)();
 
 // ---------- Tagesablauf ----------
 export const ORDER = ['aufstehen', 'zmorge', 'schulweg', 'znueni', 'zmittag', 'zvieri', 'znacht', 'geschichte', 'schlafen'];
-const SCENE_SAY = { aufstehen: 'aufstehen', zmorge: 'Zmorge essen', schulweg: 'in die Schule gehen', znueni: 'Znüni essen', zmittag: 'Zmittag essen', spielen: 'Fussball spielen', zvieri: 'Zvieri essen', znacht: 'Znacht essen', zaehne: 'Zähne putzen', geschichte: 'eine Gutenachtgeschichte hören', schlafen: 'schlafen', niesen: 'niesen', haende: 'Hände waschen', wandern: 'einen Tag lang wandern', ferien: 'Ferien am Meer', klatschen: 'einmal klatschen', ankleiden: 'den Pullover anziehen', schule: 'in der Schule sein' };
+const SCENE_SAY = { aufstehen: 'aufstehen', zmorge: 'Zmorge essen', schulweg: 'in die Schule gehen', znueni: 'Znüni essen', zmittag: 'Zmittag essen', spielen: 'Fussball spielen', zvieri: 'Zvieri essen', znacht: 'Znacht essen', zaehne: 'Zähne putzen', geschichte: 'eine Gutenachtgeschichte hören', schlafen: 'schlafen', niesen: 'niesen', haende: 'Hände waschen', wandern: 'einen Tag lang wandern', ferien: 'Ferien am Meer machen', klatschen: 'einmal klatschen', ankleiden: 'den Pullover anziehen', schule: 'in der Schule sein' };
 export const sceneSay = (id) => SCENE_SAY[id];
 const PART_OF = { aufstehen: 'morgen', zmorge: 'morgen', schulweg: 'morgen', zmittag: 'mittag', zvieri: 'nachmittag', spielen: 'nachmittag', znacht: 'abend', geschichte: 'abend', schlafen: 'nacht' };
 const PART_IDS = Object.keys(PARTS);
@@ -104,7 +105,8 @@ export const CLOCK_SKILLS = [
       if (level === 2) {
         if (chance(0.3)) return orderTask(this.id, 2, 4);
         const sc = pick(Object.keys(PART_OF)); const part = PART_OF[sc];
-        const near = PART_IDS.filter((x) => x !== part); const ch = shuffle([part, ...shuffle(near).slice(0, 2)]);
+        const dark = ['abend', 'nacht']; // Abend und Nacht nie zusammen: Die Grenze ist nicht eindeutig
+        const near = PART_IDS.filter((x) => x !== part && !(dark.includes(x) && dark.includes(part))); let two; do { two = shuffle(near).slice(0, 2); } while (two.every((x) => dark.includes(x))); const ch = shuffle([part, ...two]);
         return {
           skill: this.id, level, view: 'uhr', type: 'clock', kind: 'daypart', input: 'choice', scene: sc, answer: part, choices: ch.map((v) => ({ value: v })), key: `${this.id}:2:${sc}`,
           speak: 'Wann ist das?', explain: PARTS[part].name, explainSay: `Das ist ${PARTS[part].say}.`, hint: { text: 'Schau auf den Himmel. Wo steht die Sonne?' }, diagnose: () => 'Schau auf den Himmel. Ist es hell oder dunkel?',
@@ -136,7 +138,7 @@ export const CLOCK_SKILLS = [
       }
       const h = rnd(1, 12); const t = time(h, pick([15, 20, 30, 40, 45]));
       return hours(this.id, 3, t, {
-        only: 'h', key: `${this.id}:3:${h}:${minOf(t)}`, speak: 'Welche Stunde läuft gerade? Bei welcher Zahl ist die Schnecke zuletzt vorbei gekrochen?', explain: `Die Stunde ${h} läuft noch`, explainSay: `Die Schnecke ist an der ${say(h)} vorbei und noch nicht bei der ${say(hourOf(t + H))}. Die Stunde ${say(h)} läuft noch.`,
+        only: 'h', key: `${this.id}:3:${h}:${minOf(t)}`, speak: 'Bei welcher Zahl ist die Schnecke zuletzt vorbeigekrochen?', explain: `Die Stunde ${h} läuft noch`, explainSay: `Die Schnecke ist an der ${say(h)} vorbei und noch nicht bei der ${say(hourOf(t + H))}. Die Stunde ${say(h)} läuft noch.`,
         hint: { opts: { zones: true, zone: true }, text: `Die Schnecke kriecht im rosaroten Feld. Wo beginnt es?` }, diagnose: () => 'Bei welcher Zahl ist die Schnecke schon vorbei? Diese Stunde läuft.',
       });
     },
@@ -203,7 +205,7 @@ export const CLOCK_SKILLS = [
           () => set(this.id, 1, t, { prompt: 'digital', speak: 'Stell die Uhr gleich wie die Digitaluhr.' }),
         );
       }
-      const h = rnd(13, 23); const m = level === 2 ? 0 : pick([0, 15, 30, 45]); const t = h * H + m; const line = { explain: `${digitalText(t)} ist ${timeText(t)}`, explainSay: `${digitalSay(t)} ist das Gleiche wie ${timeSay(t)}.`, hint: { ...clockHint(t), text: `Nimm zwölf Stunden weg: ${h} minus 12 ist ${h - 12}.`, minus12: h } };
+      const h = rnd(13, 23); const m = level === 2 ? 0 : pick([0, 15, 30, 45]); const t = h * H + m; const line = { explain: `${digitalText(t)} ist ${timeText(t)}`, explainSay: `${digitalSay(t)} ist das Gleiche wie ${timeSay(t)}.`, hint: { ...clockHint(t), opts: { ring24: h }, text: `Die ${say(h)} wohnt auf der Uhr bei der ${say(h - 12)}.`, h24: h } };
       return roll(
         () => hear(this.id, level, t, { prompt: 'digital', sky: true, speak: `${digitalSay(t)}. Welche Uhr passt?`, ...line }),
         () => set(this.id, level, t, { prompt: 'digital', sky: true, speak: `Es ist ${digitalSay(t)}. Stell die Uhr.`, ...line }),
@@ -238,6 +240,7 @@ export const CLOCK_SKILLS = [
 ];
 
 // ---------- Erklärfilme: kurze Schritte vor jeder neuen Stufe ----------
+// hand: nur dieser Zeiger leuchtet beim Mitmachen, beats: Sprünge im Takt mit gesprochenem Wort
 // say: gesprochener Satz, t: Zeit am Anfang, to: Uhr läuft dorthin, opts: Hilfen, goal: Kind stellt selbst, scene: Bild statt Uhr
 const fast = { zones: true, zone: true };
 export const LESSONS = {
@@ -248,37 +251,37 @@ export const LESSONS = {
   ],
   uhr_stunde: [
     [{ say: 'Auf der Uhr stehen zwölf Zahlen im Kreis.', t: 0, opts: { only: 'h', pop: true } }, { say: 'Ganz oben ist die Zwölf. Dann geht es rechts herum: eins, zwei, drei.', t: 0, to: 180, ms: 4000, opts: { only: 'h' } }],
-    [{ say: 'Das ist die Stunden-Schnecke. Sie sitzt auf dem kurzen roten Zeiger.', t: 180, opts: { only: 'h' } }, { say: 'Sie kriecht ganz langsam. Jetzt ist sie bei der Vier. Es ist vier Uhr.', t: 180, to: 240, ms: 4000, opts: { only: 'h' } }, { say: 'Jetzt du! Zieh die Schnecke zur Sechs.', t: 240, goal: 360, snap: 30, opts: { only: 'h', mark: 6 } }],
+    [{ say: 'Das ist die Stunden-Schnecke. Sie sitzt auf dem kurzen roten Zeiger.', t: 180, opts: { only: 'h' } }, { say: 'Sie kriecht ganz langsam. Jetzt ist sie bei der Vier. Es ist vier Uhr.', t: 180, to: 240, ms: 4000, opts: { only: 'h' } }, { say: 'Jetzt du! Zieh die Schnecke zur Sechs.', t: 240, goal: 360, hand: 'h', snap: 30, opts: { only: 'h', mark: 6 } }],
     [{ say: 'Zwischen zwei Zahlen ist ein Feld. Hier wohnt die Stunde drei.', t: 180, opts: { only: 'h', ...fast } }, { say: 'Die Schnecke kriecht durchs Feld. Die ganze Zeit läuft die Stunde drei.', t: 180, to: 232, ms: 4500, opts: { only: 'h', ...fast } }, { say: 'Erst bei der Vier beginnt die Stunde vier.', t: 232, to: 242, ms: 1500, opts: { only: 'h', ...fast } }],
   ],
   uhr_voll: [
     [{ say: 'Das ist die Minuten-Maus. Sie sitzt auf dem langen blauen Zeiger und ist schnell.', t: 180 }, { say: 'Die Maus rennt einmal rundherum. In dieser Zeit kriecht die Schnecke nur von der Drei zur Vier. Das ist eine Stunde.', t: 180, to: 240, ms: 6000 }, { say: 'Ist die Maus ganz oben, ist es genau vier Uhr.', t: 240, opts: { mark: 12 } }],
-    [{ say: 'Du kannst die Zeiger ziehen. Die Maus gehört nach oben auf die Zwölf.', t: 330, to: 360, ms: 2500 }, { say: 'Jetzt du! Zieh die Schnecke zur Sieben.', t: 300, goal: 420, opts: { mark: 7 } }],
+    [{ say: 'Du kannst die Zeiger ziehen. Die Maus gehört nach oben auf die Zwölf.', t: 330, to: 360, ms: 2500 }, { say: 'Jetzt du! Zieh die Schnecke zur Sieben.', t: 300, goal: 420, hand: 'h', opts: { mark: 7 } }],
     [{ say: 'Auf der Digitaluhr steht die Stunde vorne. Zwei Nullen hinten heissen: genau.', t: 180, digital: true }, { say: 'Eine Stunde später ist es vier Uhr.', t: 180, to: 240, ms: 4000, digital: true }],
   ],
   uhr_halb: [
     [{ say: 'Die Schnecke will von der Drei zur Vier.', t: 180, opts: { only: 'h', way: true } }, { say: 'Halt! Jetzt hat sie den halben Weg zur Vier geschafft. Das heisst: halb vier.', t: 180, to: 210, ms: 4000, opts: { only: 'h', way: true }, chip: true }, { say: 'Die Maus ist dabei eine halbe Runde gerannt. Sie ist jetzt ganz unten.', t: 180, to: 210, ms: 3500, opts: { way: true, pie: true }, chip: true }],
-    [{ say: 'Bei halb ist die Maus unten bei der Sechs. Die Schnecke ist zwischen zwei Zahlen.', t: 360, to: 390, ms: 3000, opts: { pie: true, way: true }, chip: true }, { say: 'Jetzt du! Stell die Uhr auf halb sieben. Zieh die Maus nach unten.', t: 360, goal: 390, opts: { way: true, mark: 6 } }],
+    [{ say: 'Bei halb ist die Maus unten bei der Sechs. Die Schnecke ist zwischen zwei Zahlen.', t: 360, to: 390, ms: 3000, opts: { pie: true, way: true }, chip: true }, { say: 'Jetzt du! Stell die Uhr auf halb sieben. Zieh die Maus nach unten.', t: 360, goal: 390, hand: 'm', opts: { way: true, mark: 6 } }],
     [{ say: 'Schau zuerst, wo die Maus ist. Oben heisst: genau.', t: 480, opts: { mark: 12 }, chip: true }, { say: 'Unten heisst: halb. Die nächste Stunde ist erst halb da.', t: 480, to: 510, ms: 3000, opts: { pie: true, way: true }, chip: true }],
   ],
   uhr_viertel: [
-    [{ say: 'Die Maus rennt von oben zur Drei. Das ist ein Viertel der Runde.', t: 180, to: 195, ms: 3500, opts: { pie: true } }, { say: 'Drei Uhr ist ein Viertel vorbei: Viertel nach drei. Manche sagen auch: Viertel ab drei.', t: 195, opts: { pie: true }, chip: true }, { say: 'Jetzt du! Stell Viertel nach fünf. Zieh die Maus.', t: 300, goal: 315, opts: { mark: 3, pie: true } }],
-    [{ say: 'Jetzt ist die Maus bei der Neun. Bis ganz oben fehlt noch ein Viertel.', t: 210, to: 225, ms: 3500, opts: { before: true } }, { say: 'Gleich ist es vier. Darum heisst es: Viertel vor vier.', t: 225, opts: { before: true }, chip: true }, { say: 'Jetzt du! Stell Viertel vor sechs. Zieh die Maus.', t: 330, goal: 345, opts: { mark: 9, before: true } }],
+    [{ say: 'Die Maus rennt von oben zur Drei. Das ist ein Viertel der Runde.', t: 180, to: 195, ms: 3500, opts: { pie: true } }, { say: 'Drei Uhr ist ein Viertel vorbei: Viertel nach drei. Manche sagen auch: Viertel ab drei.', t: 195, opts: { pie: true }, chip: true }, { say: 'Jetzt du! Stell Viertel nach fünf. Zieh die Maus.', t: 300, goal: 315, hand: 'm', opts: { mark: 3, pie: true } }],
+    [{ say: 'Jetzt ist die Maus bei der Neun. Bis ganz oben fehlt noch ein Viertel.', t: 210, to: 225, ms: 3500, opts: { before: true } }, { say: 'Gleich ist es vier. Darum heisst es: Viertel vor vier.', t: 225, opts: { before: true }, chip: true }, { say: 'Jetzt du! Stell Viertel vor sechs. Zieh die Maus.', t: 330, goal: 345, hand: 'm', opts: { mark: 9, before: true } }],
     [{ say: 'Auf der rechten Seite ist die Stunde schon vorbei: nach.', t: 420, to: 435, ms: 2500, opts: { pie: true }, chip: true }, { say: 'Auf der linken Seite fehlt noch etwas: vor.', t: 450, to: 465, ms: 2500, opts: { before: true }, chip: true }],
   ],
   uhr_minuten: [
-    [{ say: 'Die Maus macht Fünfersprünge. Von Zahl zu Zahl sind es fünf Minuten.', t: 0, to: 5, ms: 1500, opts: { only: 'm', ring: true, pie: true } }, { say: 'Fünf. Zehn. Fünfzehn. Zwanzig. Fünfundzwanzig. Dreissig.', t: 0, to: 30, ms: 7000, opts: { only: 'm', ring: true, pie: true } }],
+    [{ say: 'Die Maus macht Fünfersprünge. Von Zahl zu Zahl sind es fünf Minuten.', t: 0, to: 5, ms: 1500, opts: { only: 'm', ring: true, pie: true } }, { say: 'Zähle mit!', t: 0, beats: [[5, 'fünf', '5'], [10, 'zehn', '10'], [15, 'fünfzehn', '15'], [20, 'zwanzig', '20'], [25, 'fünfundzwanzig', '25'], [30, 'dreissig', '30']], opts: { only: 'm', ring: true, pie: true } }],
     [{ say: 'Zuerst die Schnecke: Sie ist bei der Drei vorbei. Dann die Maus: zwanzig Minuten.', t: 180, to: 200, ms: 4000, opts: { ring: true, pie: true }, chip: true }, { say: 'Ist die Maus auf der linken Seite, zählst du, was bis oben noch fehlt: zehn vor vier.', t: 215, to: 230, ms: 3000, opts: { ring: true, before: true }, chip: true }],
     [{ say: 'Es gibt noch etwas Lustiges: Fünf vor halb vier. Gleich ist die Maus ganz unten.', t: 195, to: 205, ms: 2500, opts: { ring: true, pie: true }, chip: true }, { say: 'Und jetzt ist sie fünf Minuten weiter: fünf nach halb vier.', t: 205, to: 215, ms: 2500, opts: { ring: true, pie: true }, chip: true }],
   ],
   uhr_digital: [
     [{ say: 'Vorne stehen rot die Stunden. Hinten stehen blau die Minuten.', t: 180, digital: true }, { say: 'Bei halb vier ist die Maus dreissig Minuten gerannt. Darum steht hier drei Uhr dreissig.', t: 180, to: 210, ms: 4000, digital: true, opts: { pie: true } }],
-    [{ say: 'Am Mittag ist es zwölf Uhr.', t: 720, digital: true, sky: true }, { say: 'Die Digitaluhr zählt einfach weiter. Nach zwölf kommt dreizehn. Das ist ein Uhr am Nachmittag.', t: 720, to: 780, ms: 4500, digital: true, sky: true }, { say: 'Um zwanzig Uhr wird es dunkel. Das ist acht Uhr am Abend.', t: 960, to: 1200, ms: 5000, digital: true, sky: true }],
+    [{ say: 'Am Mittag ist es zwölf Uhr.', t: 720, digital: true, sky: true }, { say: 'Die Digitaluhr zählt einfach weiter. Nach zwölf kommt dreizehn. Das ist ein Uhr am Nachmittag.', t: 720, to: 780, ms: 4500, digital: true, sky: true, opts: { ring24: 13 } }, { say: 'Um zwanzig Uhr wird es dunkel. Das ist acht Uhr am Abend.', t: 960, to: 1200, ms: 5000, digital: true, sky: true, opts: { ring24: 20 } }],
     [{ say: 'Auch am Nachmittag gilt: Fünfzehn heisst Viertel nach.', t: 900, to: 915, ms: 3000, digital: true, sky: true, opts: { pie: true } }, { say: 'Und fünfundvierzig heisst Viertel vor.', t: 930, to: 945, ms: 3000, digital: true, sky: true, opts: { before: true } }],
   ],
   uhr_dauer: [
-    [{ say: 'Rennt die Maus eine ganze Runde, ist eine Stunde vorbei.', t: 120, to: 180, ms: 4000 }, { say: 'In zwei Stunden heisst: zwei ganze Runden.', t: 120, to: 240, ms: 6000 }, { say: 'Jetzt du! Dreh die Maus eine Runde nach vorn.', t: 240, goal: 300 }],
-    [{ say: 'Der Zug fährt um zwei Uhr ab.', t: 120 }, { say: 'Zähle mit: eine Stunde, zwei Stunden, drei Stunden. Er kommt um fünf Uhr an.', t: 120, to: 300, ms: 7000 }],
+    [{ say: 'Rennt die Maus eine ganze Runde, ist eine Stunde vorbei.', t: 120, to: 180, ms: 4000 }, { say: 'In zwei Stunden heisst: zwei ganze Runden.', t: 120, beats: [[180, 'eine Stunde', '1'], [240, 'zwei Stunden', '2']] }, { say: 'Jetzt du! Dreh die Maus eine Runde nach vorn.', t: 240, goal: 300, hand: 'm' }],
+    [{ say: 'Der Zug fährt um zwei Uhr ab.', t: 120 }, { say: 'Um fünf Uhr kommt er an. Zähle die Stunden mit!', t: 120, beats: [[180, 'eine Stunde', '1'], [240, 'zwei Stunden', '2'], [300, 'drei Stunden', '3']] }],
     [{ say: 'Nach der Zwölf fängt die Uhr wieder bei eins an.', t: 660, to: 780, ms: 6000 }],
   ],
 };

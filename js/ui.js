@@ -99,6 +99,7 @@ export function wakeAudio() {
     const pr = silentEl.play(); if (pr && pr.catch) pr.catch(() => {});
   } catch (e) { /* egal */ }
 }
+let speakTimer = null; let cancelledAt = -1000;
 let lastUtterance = null; // Referenz halten, sonst bricht Safari manchmal ab
 export const speech = {
   enabled: true,
@@ -114,44 +115,35 @@ export const speech = {
       speechSynthesis.speak(u);
     } catch (e) { /* egal */ }
   },
-  speak(text) {
-    if (!this.enabled || !text || !this.available) return;
+  speak(text) { this.sequence([text]); },
+  // Ein oder mehrere Sätze nacheinander. on(i) läuft, wenn Satz i beginnt (zum Hervorheben), on(-1) am Schluss oder beim Abbruch
+  sequence(texts, on = null) {
+    if (!this.enabled || !texts[0] || !this.available) return;
     try {
       if (!voice) pickVoice();
-      const busy = speechSynthesis.speaking || speechSynthesis.pending;
-      if (busy) speechSynthesis.cancel();
+      if (speechSynthesis.speaking || speechSynthesis.pending) this.cancel(); else this.forget();
       if (speechSynthesis.paused) speechSynthesis.resume();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = (voice && voice.lang) || 'de-DE'; if (voice) u.voice = voice;
-      u.rate = 0.9; u.pitch = 1.05; u.volume = 1;
-      u.onstart = () => this.onstate && this.onstate(true);
-      u.onend = () => { if (lastUtterance === u && this.onstate) this.onstate(false); };
-      u.onerror = u.onend;
-      lastUtterance = u;
+      const all = texts.map((text) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = (voice && voice.lang) || 'de-DE'; if (voice) u.voice = voice;
+        u.rate = 0.9; u.pitch = 1.05; u.volume = 1;
+        return u;
+      });
+      const last = all[all.length - 1]; lastUtterance = last;
+      speech.queue = all; speech.cleanup = on ? () => on(-1) : null;
+      all.forEach((u, i) => {
+        u.onstart = () => { if (lastUtterance !== last) return; if (this.onstate) this.onstate(true); if (on) on(i); };
+        u.onend = () => { if (lastUtterance !== last || u !== last) return; this.forget(); if (this.onstate) this.onstate(false); };
+        u.onerror = u.onend;
+      });
+      const start = () => { speakTimer = null; all.forEach((u) => speechSynthesis.speak(u)); };
       // Safari verschluckt einen Satz, der direkt nach cancel() kommt
-      if (busy && speechUnlocked) setTimeout(() => speechSynthesis.speak(u), 90);
-      else speechSynthesis.speak(u);
+      const wait = 100 - (performance.now() - cancelledAt);
+      if (wait > 0 && speechUnlocked) speakTimer = setTimeout(start, wait); else start();
     } catch (e) { /* ohne Sprache weiter */ }
   },
-  // Mehrere Sätze nacheinander. on(i) läuft, wenn Satz i beginnt (zum Hervorheben), on(-1) am Schluss
-  sequence(texts, on = () => {}) {
-    if (!this.enabled || !this.available) return;
-    this.speak(texts[0]);
-    const first = lastUtterance; if (!first) return;
-    const all = [first, ...texts.slice(1).map((text) => {
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = first.lang; if (first.voice) u.voice = first.voice;
-      u.rate = first.rate; u.pitch = first.pitch; return u;
-    })];
-    all.forEach((u, i) => {
-      u.onstart = () => { if (this.onstate) this.onstate(true); if (lastUtterance === all[all.length - 1]) on(i); };
-      u.onend = () => { if (i === all.length - 1 && lastUtterance === u) { on(-1); if (this.onstate) this.onstate(false); } };
-      u.onerror = u.onend;
-    });
-    lastUtterance = all[all.length - 1];
-    // speak() startet den ersten Satz nach einem Abbruch leicht verzögert, der Rest muss danach kommen
-    setTimeout(() => { if (lastUtterance === all[all.length - 1]) all.slice(1).forEach((u) => speechSynthesis.speak(u)); }, 110);
-  },
+  forget() { clearTimeout(speakTimer); speakTimer = null; const c = this.cleanup; this.cleanup = null; if (c) c(); },
+  cancel() { this.forget(); lastUtterance = null; cancelledAt = performance.now(); speechSynthesis.cancel(); },
   // Für den Elternbereich: einfachster möglicher Test, direkt im Fingertipp, mit Bericht
   test(report) {
     const info = [];
@@ -186,7 +178,7 @@ export const speech = {
     if (!voice) pickVoice();
     return voice ? `${voice.name} (${voice.lang})` : 'Standardstimme Deutsch';
   },
-  stop() { lastUtterance = null; try { speechSynthesis.cancel(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
+  stop() { try { if (this.available && (speakTimer || speechSynthesis.speaking || speechSynthesis.pending)) this.cancel(); else this.forget(); } catch (e) { /* egal */ } if (this.onstate) this.onstate(false); },
 };
 
 // ---------- Töne (Web Audio, keine Dateien) ----------

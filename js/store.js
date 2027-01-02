@@ -27,10 +27,11 @@ const newClock = () => ({ seen: {}, visited: false });
 function moveOldClock(p) {
   const old = p.skills.uhr; if (!old) return;
   delete p.skills.uhr;
+  const STICKER = { uhr_tag: '🐓', uhr_stunde: '🐡', uhr_voll: '🐣', uhr_halb: '🦥', uhr_viertel: '🦅' };
   const ids = ['uhr_voll', 'uhr_halb', 'uhr_viertel'];
   const done = old.mastered ? 3 : Math.max(0, (old.level || 1) - 1);
   const blank = { recent: [], n: 0, score: 0, box: 0, due: 0, last: old.last || 0, reviewFails: 0 };
-  const know = (id) => { if (!p.skills[id]) p.skills[id] = { ...blank, level: 3, mastered: true, n: 1, score: 1, due: Date.now() + 86400000 }; };
+  const know = (id) => { if (!p.skills[id]) p.skills[id] = { ...blank, level: 3, mastered: true, n: 1, score: 1, due: Date.now() + 86400000 }; if (!p.stickers.includes(STICKER[id])) p.stickers.push(STICKER[id]); };
   if (done) { know('uhr_tag'); know('uhr_stunde'); }
   ids.slice(0, done).forEach(know);
   if (done < 3 && old.n && !p.skills[ids[done]]) p.skills[ids[done]] = { ...blank, level: 1, mastered: false, n: old.n, score: old.score || 0, recent: old.recent || [] };

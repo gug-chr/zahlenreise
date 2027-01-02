@@ -12,7 +12,7 @@ const pt = (deg, r) => at(deg, r).map(f1).join(' ');
 const wedge = (a, b, r, attrs) => (b - a >= 359.9 ? `<circle cx="${C}" cy="${C}" r="${r}" ${attrs}/>` : `<path d="M${C} ${C} L${pt(a, r)} A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${pt(b, r)}Z" ${attrs}/>`);
 const arc = (a, b, r, attrs) => `<path d="M${pt(a, r)} A${r} ${r} 0 ${b - a > 180 ? 1 : 0} 1 ${pt(b, r)}" fill="none" ${attrs}/>`;
 
-const R_NUM = 120; const R_HOUR = 75; const R_MIN = 160;
+const R_NUM = 120; const R_HOUR = 75; const R_MIN = 160; const R_RING = 145;
 
 // Hilfen, die sich mit der Zeit mitbewegen
 function helpers(t, o) {
@@ -22,12 +22,17 @@ function helpers(t, o) {
   if (o.pie && m > 0) s += wedge(0, m * 6, 146, `fill="${BLUE}" opacity=".16"`) + arc(0, m * 6, 146, `stroke="${BLUE}" stroke-width="6" stroke-linecap="round" opacity=".55"`);
   if (o.before && m > 0) s += wedge(m * 6, 360, 146, 'fill="#FF9F1C" opacity=".25"') + arc(m * 6, 360, 146, 'stroke="#FF9F1C" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 13"');
   if (o.way) s += arc(h * 30 + 3, h * 30 + 27, 102, `stroke="#FFC9C9" stroke-width="11" stroke-linecap="round"`) + (m > 4 ? arc(h * 30 + 3, h * 30 + 3 + (24 * m) / 60, 102, `stroke="${RED}" stroke-width="11" stroke-linecap="round"`) : '');
+  // Gestrichelte Ziele für die Zeiger, die noch nicht stimmen
+  const goal = (deg, r, col) => { const [x, y] = at(deg, r); return `<circle class="uhr-goal" cx="${f1(x)}" cy="${f1(y)}" r="25" fill="${col}" fill-opacity=".14" stroke="${col}" stroke-width="5" stroke-dasharray="8 7"/>`; };
+  if (o.goalH !== undefined) s += goal(o.goalH / 2, R_HOUR, RED);
+  if (o.goalM !== undefined) s += goal(mod(o.goalM, 60) * 6, o.ring ? R_RING : R_MIN, BLUE);
   return s;
 }
 function ticks(o) {
   let s = '';
   for (let i = 0; i < 60; i += 1) {
     const big = i % 5 === 0;
+    if (o.ring24 && big) { const [x, y] = at(i * 6, 169); const n = i / 5 + 12; const on = o.ring24 === (i ? n : 24); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${on ? 19 : 15}" fill="${on ? RED : '#FFE3E3'}"/><text x="${f1(x)}" y="${f1(y + 7)}" class="uhr-24 ${on ? 'on' : ''}">${i ? n : 24}</text>`; continue; }
     if (o.ring && big) { const [x, y] = at(i * 6, 170); s += `<circle cx="${f1(x)}" cy="${f1(y)}" r="14" fill="#E3EDFF"/><text x="${f1(x)}" y="${f1(y + 6)}" class="uhr-m">${i}</text>`; continue; }
     const [x1, y1] = at(i * 6, 180); const [x2, y2] = at(i * 6, big ? 164 : 172);
     s += `<line x1="${f1(x1)}" y1="${f1(y1)}" x2="${f1(x2)}" y2="${f1(y2)}" stroke="${big ? INK : '#B9B2CC'}" stroke-width="${big ? 5 : 2.5}" stroke-linecap="round"/>`;
@@ -45,12 +50,12 @@ function numbers(o) {
   return s;
 }
 // Zeiger zeigen im Grundzustand nach oben und werden gedreht. Die Tierchen bleiben aufrecht.
-function hand(kind, mini) {
-  const hour = kind === 'h'; const len = hour ? R_HOUR : R_MIN; const col = hour ? RED : BLUE; const w = hour ? 15 : 9;
+function hand(kind, { mini, ring, ring24 }) {
+  const hour = kind === 'h'; const inner = ring || ring24; const len = hour ? R_HOUR : inner ? R_RING : R_MIN; const col = hour ? RED : BLUE; const w = hour ? 15 : 9;
   const end = mini ? len : len - 14;
   return `<g class="uhr-hand uhr-${kind}"><line x1="${C}" y1="${C + 22}" x2="${C}" y2="${C - end}" stroke="${hour ? '#B9292E' : '#1F57C4'}" stroke-width="${w + 5}" stroke-linecap="round" opacity=".25" transform="translate(2 4)"/>
     <line x1="${C}" y1="${C + 22}" x2="${C}" y2="${C - end}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>
-    ${mini ? '' : `<g class="uhr-tip" transform="translate(${C} ${C - len})"><circle class="uhr-glow" r="27" fill="${col}"/><g class="uhr-pet">${hour ? schneckeTip : mausTip}</g></g>`}</g>`;
+    ${mini ? '' : `<g class="uhr-tip" transform="translate(${C} ${C - len})"><circle class="uhr-glow" r="27" fill="${col}"/><g class="uhr-size" ${inner && !hour ? 'transform="scale(.8)"' : ''}><g class="uhr-pet">${hour ? schneckeTip : mausTip}</g></g></g>`}</g>`;
 }
 
 let uid = 0;
@@ -61,7 +66,7 @@ export function clockHtml(t, o = {}) {
   return `<svg class="uhr ${o.mini ? 'mini' : ''}" data-uhr="${uid}" viewBox="0 0 400 400" role="img" aria-label="${label}">
     <circle cx="200" cy="204" r="196" fill="#2E2A47" opacity=".12"/><circle cx="200" cy="200" r="196" fill="${o.rim || '#FFC531'}"/><circle cx="200" cy="200" r="185" fill="#fff"/>
     <g class="uhr-help">${helpers(t, o)}</g>${ticks(o)}
-    ${o.only && o.only !== 'm' ? '' : rot(hand('m', o.mini), mod(t, 60) * 6)}<g class="uhr-face">${numbers(o)}</g>${o.only && o.only !== 'h' ? '' : rot(hand('h', o.mini), t / 2)}
+    ${o.only && o.only !== 'm' ? '' : rot(hand('m', o), mod(t, 60) * 6)}<g class="uhr-face">${numbers(o)}</g>${o.only && o.only !== 'h' ? '' : rot(hand('h', o), t / 2)}
     <circle cx="200" cy="200" r="14" fill="${INK}"/><circle cx="200" cy="200" r="5" fill="#fff"/></svg>`;
 }
 const petTurn = (deg) => { const d = mod(deg, 360); return `rotate(${f1(-d)}) scale(${d > 95 && d < 265 ? -1 : 1} 1)`; };
@@ -92,10 +97,11 @@ export class Dial {
 
   setOpts(o) { this.opts = { ...this.opts, ...o }; this.render(); }
 
-  show(t) {
+  // minute: Maus unabhängig zeigen (nur beim Vormachen der Lösung)
+  show(t, minute = t) {
     this.t = t;
     const put = (g, deg) => { if (!g) return; g.setAttribute('transform', `rotate(${f1(mod(deg, 360))} ${C} ${C})`); const p = g.querySelector('.uhr-pet'); if (p) p.setAttribute('transform', petTurn(deg)); };
-    put(this.h, t / 2); put(this.m, mod(t, 60) * 6);
+    put(this.h, t / 2); put(this.m, mod(minute, 60) * 6);
     const o = this.opts;
     if (o.zone || o.pie || o.way || o.before) this.svg.querySelector('.uhr-help').innerHTML = helpers(t, o);
     if (this.onChange) this.onChange(mod(t, this.span));
@@ -105,23 +111,32 @@ export class Dial {
 
   linearTo(target, ms) { return this.animateTo(target, ms, true); }
 
+  // Antwort true: fertig, false: unterbrochen (das Kind hat den Zeiger genommen)
   animateTo(target, ms = 1200, linear = false) {
     const from = this.t; const token = {}; this.run = token;
-    if (still() || ms <= 0) { this.show(target); return Promise.resolve(); }
+    if (still() || ms <= 0) { this.show(target); this.run = null; return Promise.resolve(true); }
     return new Promise((done) => {
       const t0 = performance.now();
       const step = (now) => {
-        if (this.run !== token || !this.el.isConnected) { done(); return; }
+        if (this.run !== token || !this.el.isConnected) { done(false); return; }
         const k = Math.min(1, Math.max(0, (now - t0) / ms)); const e = linear ? k : k < 0.5 ? 2 * k * k : 1 - ((-2 * k + 2) ** 2) / 2;
         this.show(from + (target - from) * e);
-        if (k < 1) requestAnimationFrame(step); else { this.run = null; done(); }
+        if (k < 1) requestAnimationFrame(step); else { this.run = null; done(true); }
       };
       requestAnimationFrame(step);
     });
   }
 
-  // Kürzester Weg auf dem Zifferblatt zur Zeit target
-  turnTo(target, ms = 1200) { const d = mod(target - this.t + 360, 720) - 360; return this.animateTo(this.t + d, ms); }
+  // Lösung vormachen: zuerst die Schnecke auf die richtige Stunde, dann rennt die Maus vorwärts
+  async turnTo(target) {
+    const dm = mod(target - Math.round(this.t), 60); const dh = mod(target - Math.round(this.t) - dm + 360, 720) - 360; const from = Math.round(this.t);
+    if (dh && !still()) {
+      const token = {}; this.run = token; const t0 = performance.now();
+      const ok = await new Promise((done) => { const step = (now) => { if (this.run !== token || !this.el.isConnected) { done(false); return; } const k = Math.min(1, Math.max(0, (now - t0) / 900)); this.show(from + dh * k * k * (3 - 2 * k), from); if (k < 1) requestAnimationFrame(step); else done(true); }; requestAnimationFrame(step); });
+      if (!ok) return false;
+    }
+    return this.animateTo(from + dh + dm, dm ? 1400 : 0);
+  }
 
   bind() {
     const svg = this.svg; let grab = null;
@@ -149,14 +164,14 @@ export class Dial {
       sound.tick(grab === 'h'); this.show(mod(old + d, this.span));
     });
     const end = () => { if (!grab) return; grab = null; svg.classList.remove('grab', 'grab-h', 'grab-m'); if (this.onDrop) this.onDrop(this.value); };
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => svg.addEventListener(ev, end));
+    ['pointerup', 'pointercancel'].forEach((ev) => svg.addEventListener(ev, end));
   }
 }
 
 // ---------- Uhrzeit als Kärtchen ----------
 // Kuchen-Symbol: wie weit die Maus schon gelaufen ist
 const pieIcon = (t) => {
-  const m = minOf(t); const before = m > 30;
+  const m = minOf(t); const before = m >= 40;
   return `<svg class="pie" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="176" fill="#fff" stroke="${INK}" stroke-width="26"/>${m ? wedge(before ? m * 6 : 0, before ? 360 : m * 6, 150, `fill="${before ? '#FF9F1C' : BLUE}"`) : `<circle cx="200" cy="200" r="58" fill="${RED}"/>`}</svg>`;
 };
 export const timeChip = (t) => { const p = timeParts(t); return `<span class="tchip" aria-label="${timeText(t)}">${pieIcon(t)}<span class="tw">${p.pre ? `<small>${p.pre}</small>` : ''}<b>${p.h}</b>${p.post ? `<small>${p.post}</small>` : ''}</span></span>`; };

@@ -24,7 +24,7 @@ const SPOT = { uhr_tag: [382, 212], uhr_stunde: [548, 236], uhr_voll: [714, 206]
 const GAMES = [
   { id: 'spieluhr', name: 'Spieluhr', art: 'spieluhr', say: 'Die Spieluhr. Dreh an den Zeigern und schau, was passiert!' },
   { id: 'paare', name: 'Uhren-Paare', art: 'memory', say: 'Finde zwei Karten mit der gleichen Zeit!' },
-  { id: 'gefuehl', name: 'Zeitgefühl', art: 'sand', say: 'Wie lange dauern zehn Sekunden? Spür es!' },
+  { id: 'gefuehl', name: 'Zeitgefühl', art: 'sand' },
 ];
 
 // Empfohlene Station: die erste, die offen ist und noch nicht sitzt
@@ -72,7 +72,7 @@ function cuckoo() {
   later(() => b.classList.remove('call'), 5200);
 }
 
-function openGame(id) { clear(); const g = GAMES.find((x) => x.id === id); sound.unlock(); ({ spieluhr: showToy, paare: showPairs, gefuehl: showFeel }[id])(); speech.speak(g.say); }
+function openGame(id) { clear(); const g = GAMES.find((x) => x.id === id); sound.unlock(); ({ spieluhr: showToy, paare: showPairs, gefuehl: showFeel }[id])(); if (id !== 'gefuehl') speech.speak(g.say); }
 const back = () => showUhrenland(app, kid, go);
 const gameTop = (title, extra = '') => `<header class="topbar"><button class="icon-btn" id="back" aria-label="Zurück ins Uhrenland">${ICON.back}</button><h2>${title}</h2><div class="tools">${extra}</div></header>`;
 
@@ -82,7 +82,7 @@ const mix = (a, b, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(a.slice
 function showToy() {
   app.innerHTML = `<div class="screen toy"><div class="toy-sky" aria-hidden="true"><i class="toy-stars"></i><span class="toy-sun"></span><span class="toy-moon"></span>
       <svg class="toy-hills" viewBox="0 0 1000 220" preserveAspectRatio="none"><path d="M0 120 L120 40 L210 110 L330 10 L460 120 L600 50 L720 118 L860 24 L1000 110 V220 H0Z" class="h1"/><path d="M0 150 C 200 90, 380 160, 560 130 S 860 100, 1000 140 V220 H0Z" class="h2"/></svg></div>
-    ${gameTop('Spieluhr', `<button class="icon-btn" id="ring" aria-label="Minuten zeigen">${UHR_ART.minuten}</button><button class="icon-btn say-btn" id="say" aria-label="Uhrzeit vorlesen">${ICON.speaker}</button>`)}
+    ${gameTop('', `<button class="icon-btn" id="ring" aria-label="Minuten zeigen">${UHR_ART.minuten}</button><button class="icon-btn say-btn" id="say" aria-label="Uhrzeit vorlesen">${ICON.speaker}</button>`)}
     <main class="toy-main"><div class="dial teach"></div>
       <div class="toy-side"><div class="toy-scene"></div><div class="toy-time"></div>
         <div class="row"><button class="pill primary" id="run">${ICON.play} Ein Tag</button><button class="pill" id="real">${ICON.clock} Jetzt</button></div></div></main></div>`;
@@ -92,7 +92,7 @@ function showToy() {
     const d = mod(t, 1440); const i = SKIES.findIndex((x) => x[0] > d); const a = SKIES[i - 1]; const b = SKIES[i]; const k = (d - a[0]) / (b[0] - a[0]);
     sky.style.background = `linear-gradient(${mix(a[1], b[1], k)}, ${mix(a[2], b[2], k)} 80%)`;
     const dark = d < 330 || d > 1230 ? 1 : d < 400 ? (400 - d) / 70 : d > 1150 ? (d - 1150) / 80 : 0; sky.style.setProperty('--dark', dark);
-    const place = (el, p) => { el.style.left = `${p * 100}%`; el.style.top = `${78 - Math.sin(Math.PI * p) * 66}%`; el.style.opacity = p < 0 || p > 1 ? 0 : 1; };
+    const place = (el, p) => { el.style.left = `${5 + p * 90}%`; el.style.top = `${54 - Math.sin(Math.PI * p) * 45}%`; el.style.opacity = p < 0 || p > 1 ? 0 : 1; };
     place($('.toy-sun', app), (d - 360) / 840); place($('.toy-moon', app), mod(d - 1170, 1440) / 660);
     const s = dayScene(d); if (s[1] + s[0] !== last) { last = s[1] + s[0]; const box = $('.toy-scene', app); box.innerHTML = scene(s[1], kid); box.classList.remove('pop-in'); void box.offsetWidth; box.classList.add('pop-in'); }
     const r = Math.round(d); if (r !== chip) { chip = r; $('.toy-time', app).innerHTML = digitalHtml(r) + (r % 5 ? '' : timeChip(r)); }
@@ -106,7 +106,7 @@ function showToy() {
   $('#back', app).addEventListener('click', () => { dial.stop(); back(); });
   $('#say', app).addEventListener('click', tell);
   $('#ring', app).addEventListener('click', () => { dial.setOpts({ ring: !dial.opts.ring, pie: !dial.opts.ring }); sound.tap(); });
-  $('#real', app).addEventListener('click', () => { stopRun(); dial.animateTo(dial.t + mod(nowMin() - dial.t, 1440), 1800).then(() => { if (dial.el.isConnected && !running) { dial.show(nowMin()); tell(); } }); });
+  $('#real', app).addEventListener('click', () => { stopRun(); dial.animateTo(dial.t + mod(nowMin() - dial.t, 1440), 1800).then((ok) => { if (ok && !running) tell(); }); });
   $('#run', app).addEventListener('click', async () => {
     if (running) { stopRun(); return; }
     running = true; speech.stop(); $('#run', app).innerHTML = `${ICON.close} Stopp`; $('.dial', app).classList.add('touched');
@@ -126,21 +126,24 @@ function pairTimes() {
 }
 function showPairs() {
   const times = pairTimes(); const dig = skillProgress(kid, 'uhr_digital') >= 0.3;
-  const cards = shuffle(times.flatMap((t) => [{ t, html: clockHtml(t, { label: '' }) }, { t, html: dig && Math.random() < 0.5 ? digitalHtml(noon(t)) : timeChip(t) }]));
+  const cards = shuffle(times.flatMap((t) => [{ t, clock: true, html: clockHtml(t, { label: '' }) }, { t, html: dig && Math.random() < 0.5 ? digitalHtml(noon(t)) : timeChip(t) }]));
   let open = []; let found = 0; let busy = false;
   app.innerHTML = `<div class="screen pairs">${gameTop('Uhren-Paare', `<div class="chip-star big">${ICON.check}<b id="found">0</b><small>/ ${times.length}</small></div>`)}
     <main class="pair-grid n${cards.length}">${cards.map((c, i) => `<button class="pcard" data-i="${i}" style="--i:${i}" aria-label="Karte ${i + 1}"><span class="pc-in"><span class="pc-back">${UHR_ART.spieluhr}</span><span class="pc-front">${c.html}</span></span></button>`).join('')}</main></div>`;
   $('#back', app).addEventListener('click', back);
   $$('.pcard', app).forEach((b) => b.addEventListener('click', () => {
     const c = cards[Number(b.dataset.i)]; if (busy || b.classList.contains('open')) return;
-    b.classList.add('open'); sound.tap(); speech.speak(timeSay(c.t)); open.push(b); b.setAttribute('aria-label', timeSay(c.t));
+    b.classList.add('open'); open.push(b);
+    // Uhren sprechen nicht, sonst liesse sich nur nach Gehör spielen. Wortkarten lesen sich vor
+    if (c.clock) { speech.stop(); sound.tick(true); later(() => sound.tick(false), 180); } else { sound.tap(); speech.speak(timeSay(c.t)); }
+    b.setAttribute('aria-label', timeSay(c.t));
     if (open.length < 2) return;
     const [x, y] = open; open = [];
     if (cards[Number(x.dataset.i)].t === c.t) {
       found += 1; $('#found', app).textContent = found;
-      later(() => { [x, y].forEach((z) => z.classList.add('pair')); sparkle(y); sound.right(); }, 450);
+      later(() => { [x, y].forEach((z) => z.classList.add('pair')); sparkle(y); sound.right(); speech.speak(`${timeSay(c.t)}!`); }, 450);
       if (found === times.length) later(() => pairsDone(), 1500);
-    } else { busy = true; later(() => { [x, y].forEach((z) => { z.classList.remove('open'); z.setAttribute('aria-label', `Karte ${Number(z.dataset.i) + 1}`); }); busy = false; }, 1900); }
+    } else { busy = true; later(() => speech.speak(`${timeSay(cards[Number(x.dataset.i)].t)} und ${timeSay(c.t)}.`), 700); later(() => { [x, y].forEach((z) => { z.classList.remove('open'); z.setAttribute('aria-label', `Karte ${Number(z.dataset.i) + 1}`); }); busy = false; }, 3000); }
   }));
 }
 function pairsDone() {
@@ -155,21 +158,23 @@ function showFeel(sec = 5) {
   const size = [[5, 'fünf'], [10, 'zehn'], [20, 'zwanzig']];
   app.innerHTML = `<div class="screen feel">${gameTop('Zeitgefühl', `<button class="icon-btn say-btn" id="say" aria-label="Erklärung">${ICON.speaker}</button>`)}
     <div class="ranges">${size.map(([n]) => `<button class="range ${n === sec ? 'on' : ''}" data-n="${n}" aria-pressed="${n === sec}">${n}<small>Sek.</small></button>`).join('')}</div>
-    <main class="feel-main"><div class="feel-card" id="watch"><div class="glass"><i class="sand-top"></i><i class="sand-run"></i><i class="sand-bot"></i></div><button class="pill big" id="see">${ICON.eye} Zuschauen</button></div>
-      <div class="feel-card"><button class="feel-btn" id="feel" aria-label="Start und Stopp">${kuckuck('froh')}<b>Start</b></button><div class="feel-res"></div></div></main></div>`;
+    <main class="feel-main"><div class="feel-card" id="watch"><div class="glass"><i class="sand-top"></i><i class="sand-run"></i><i class="sand-bot"></i></div><button class="pill big primary" id="see">${ICON.eye} Zuschauen</button></div>
+      <div class="feel-card"><button class="feel-btn wait" id="feel" aria-label="Start und Stopp">${kuckuck('froh')}<b>Start</b></button><div class="feel-res"></div></div></main></div>`;
   const word = size.find((x) => x[0] === sec)[1]; const glass = $('.glass', app); const btn = $('#feel', app); const res = $('.feel-res', app);
   glass.style.setProperty('--sec', `${sec}s`);
-  let t0 = 0; let showing = false;
-  const explain = () => speech.speak(`Zuerst zuschauen: So lange dauern ${word} Sekunden. Dann mach die Augen zu, tippe auf Start, und tippe nochmals, wenn du denkst, dass ${word} Sekunden vorbei sind.`);
+  let t0 = 0; let showing = false; let ready = false;
+  const explain = () => speech.speak(`Wie lange dauern ${word} Sekunden? Schau zuerst der Sanduhr zu.`);
   $('#back', app).addEventListener('click', back); $('#say', app).addEventListener('click', explain);
+  explain();
   $$('.range', app).forEach((b) => b.addEventListener('click', () => { clear(); sound.tap(); showFeel(Number(b.dataset.n)); }));
   $('#see', app).addEventListener('click', () => {
     if (showing || t0) return; showing = true; speech.stop(); glass.classList.remove('run'); void glass.offsetWidth; glass.classList.add('run');
     for (let i = 1; i <= sec; i += 1) later(() => sound.tick(i % 5 === 0), i * 1000);
-    later(() => { showing = false; sound.right(); speech.speak(`Das waren ${word} Sekunden.`); }, sec * 1000);
+    later(() => { showing = false; ready = true; btn.classList.remove('wait'); sound.right(); speech.speak(`Das waren ${word} Sekunden. Jetzt du! Augen zu, tippe auf Start, und nochmals, wenn du denkst, dass ${word} Sekunden vorbei sind.`); }, sec * 1000);
   });
   btn.addEventListener('click', () => {
     if (showing) return;
+    if (!ready) { explain(); return; }
     if (!t0) { speech.stop(); sound.tap(); t0 = performance.now(); btn.classList.add('on'); btn.innerHTML = `${kuckuck('schlaeft')}<b>Stopp</b>`; res.innerHTML = ''; return; }
     const used = (performance.now() - t0) / 1000; t0 = 0; btn.classList.remove('on');
     const off = used / sec; const close = Math.abs(off - 1) <= 0.15;

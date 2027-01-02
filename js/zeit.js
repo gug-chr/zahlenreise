@@ -42,8 +42,8 @@ export const digitalSay = (t) => {
 
 // Tagesablauf für Spieluhr und Himmel: ab Minute, Szene, Satz
 export const DAY = [
-  [0, 'schlafen', 'Alle schlafen.'], [390, 'aufstehen', 'Guten Morgen! Aufstehen!'], [420, 'zmorge', 'Es gibt Zmorge.'],
-  [450, 'schulweg', 'Auf dem Schulweg.'], [480, 'schule', 'In der Schule.'], [590, 'znueni', 'Znüni und Pause!'],
+  [0, 'schlafen', 'Alle schlafen.'], [405, 'aufstehen', 'Guten Morgen! Aufstehen!'], [435, 'zmorge', 'Es gibt Zmorge.'],
+  [465, 'schulweg', 'Auf dem Schulweg.'], [495, 'schule', 'In der Schule.'], [590, 'znueni', 'Znüni und Pause!'],
   [615, 'schule', 'In der Schule.'], [705, 'zmittag', 'Es gibt Zmittag.'], [795, 'spielen', 'Zeit zum Spielen!'],
   [945, 'zvieri', 'Es gibt Zvieri.'], [1000, 'spielen', 'Zeit zum Spielen!'], [1080, 'znacht', 'Es gibt Znacht.'],
   [1140, 'zaehne', 'Zähne putzen!'], [1170, 'geschichte', 'Eine Gutenachtgeschichte.'], [1230, 'schlafen', 'Gute Nacht!'],

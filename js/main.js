@@ -18,6 +18,7 @@ const app = document.getElementById('app');
 let current = null; // aktives Profil
 let session = null;
 let view = null;
+let nextTimer = null; // Pause bis zur nächsten Aufgabe
 
 const PRAISE = ['Super!', 'Toll gemacht!', 'Genau!', 'Richtig!', 'Prima!', 'Klasse!', 'Stark!'];
 const speakable = (s) => String(s).replace(/−|-(?=\s)/g, ' minus ').replace(/×/g, ' mal ').replace(/(\d) : (\d)/g, '$1 geteilt durch $2').replace(/\+/g, ' plus ').replace(/=/g, ' ist ').replace(/</g, ' kleiner als ').replace(/>/g, ' grösser als ');
@@ -144,11 +145,13 @@ function showHome(p) {
 // Uhrenland: eigene Karte, jede Station übt ein Thema
 function openLand() { showUhrenland(app, current, { onHome: showHome, onStart: (skillId) => startSession('uhr', skillId) }); }
 // Zurück auf die Karte, von der die Runde gestartet wurde
-function leaveSession() { if (session.worldId === 'uhr') openLand(); else showHome(current); }
+function leaveSession() {
+  clearTimeout(nextTimer);
+  if (session.worldId === 'uhr') openLand(); else showHome(current); }
 
 // ---------- Runde ----------
 function startSession(worldId, skillId = null) {
-  sound.unlock();
+  sound.unlock(); clearTimeout(nextTimer);
   session = new Session(current, worldId, skillId); view = null;
   const n = session.length;
   const w = worldId ? WORLD_BY_ID[worldId] : null;
@@ -173,7 +176,7 @@ function startSession(worldId, skillId = null) {
     <div class="toast" id="toast"></div></div>`;
   $('#quit', app).addEventListener('click', confirmQuit);
   $('#say', app).addEventListener('click', () => view && sayTask());
-  $('#film', app).addEventListener('click', () => { if (view) { session.useHint(); playLesson(app, current, view.task.skill, view.task.level, sayTask); } });
+  $('#film', app).addEventListener('click', () => { if (view && !view.locked && !$('.lesson', app)) { session.useHint(); playLesson(app, current, view.task.skill, view.task.level, sayTask); } });
   $('#hint', app).addEventListener('click', () => {
     if (!view || view.locked) return;
     session.useHint(); view.showHint(); buddy('think');
@@ -250,7 +253,7 @@ function onSubmit(value) {
     const up = res.events.find((e) => e.type === 'levelUp' || e.type === 'mastered');
     if (up) { toast(up.type === 'mastered' ? `${SKILL_BY_ID[up.skill].name}: geschafft!` : 'Neue Stufe!'); confetti(40); }
     updateProgressDots();
-    setTimeout(nextTask, up ? 1800 : 1300);
+    nextTimer = setTimeout(nextTask, Math.max(view.hold || 0, up ? 1800 : 1300));
   } else {
     sound.soft(); view.showSolution(); buddy('think');
     speech.speak(`Schau, so geht es: ${view.task.explainSay || speakable(view.task.explain || '')}`);
@@ -260,10 +263,16 @@ function onSubmit(value) {
   }
 }
 
+// Station im Uhrenland mit ihren drei Stufen-Sternen
+function finishStation(id) {
+  const st = current.skills[id] || { level: 1 }; const done = st.mastered ? 3 : st.level - 1;
+  return `<div class="fin-station"><span>${UHR_ART[SKILL_BY_ID[id].art]}</span>${[0, 1, 2].map((i) => `<i class="${i < done ? 'on' : ''}" style="--i:${i}">${ICON.star}</i>`).join('')}</div>`;
+}
+
 function finishSession() {
   const r = session.finish();
   store.save(); store.backup();
-  const p = current;
+  const p = current; const wid = session.worldId; const sid = session.skillId;
   const msgs = [];
   r.events.filter((e) => e.type === 'levelUp').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: neue Stufe`));
   r.events.filter((e) => e.type === 'mastered').forEach((e) => msgs.push(`${SKILL_BY_ID[e.skill].name}: geschafft!`));
@@ -276,13 +285,13 @@ function finishSession() {
     <h1>Geschafft, ${esc(p.name)}!</h1>
     <div class="big-stars">${[0, 1, 2].map((i) => `<div class="star-slot ${i === 1 ? 'mid' : ''}"><span class="bstar ${i < r.stars ? 'won' : ''}" style="--d:${0.35 + i * 0.45}s">${ICON.star}</span><small>${i < r.stars ? esc(labels[i] || '') : ''}</small></div>`).join('')}</div>
     ${r.newStickers.length ? `<div class="new-stickers"><p>Neuer Sticker!</p>${r.newStickers.map((s) => `<span class="sticker-big">${s}</span>`).join('')}</div>` : ''}
-    ${msgs.length ? `<ul class="msgs">${msgs.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+    ${sid ? finishStation(sid) : ''}
+    ${msgs.length ? `<ul class="msgs">${[...new Set(msgs)].map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
     <div class="row"><button class="pill big" id="again">${ICON.again} Nochmal</button><button class="pill big primary" id="home">${ICON.home} Zur Karte</button></div></div>`;
   for (let i = 0; i < r.stars; i += 1) setTimeout(() => sound.star(i), 350 + i * 450);
   setTimeout(() => confetti(r.stars * 25 + (r.newStickers.length ? 30 : 0)), 300 + r.stars * 450);
   if (r.newStickers.length) setTimeout(() => sound.fanfare(), 300 + r.stars * 450);
   speech.speak(`Geschafft! Du hast ${r.stars === 1 ? 'einen Stern' : `${r.stars} Sterne`} bekommen.`);
-  const wid = session.worldId; const sid = session.skillId;
   $('#again', app).addEventListener('click', () => startSession(wid, sid));
   $('#home', app).addEventListener('click', leaveSession);
 }
